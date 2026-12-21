@@ -1,0 +1,2486 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🔥 全能課堂搶答系統 Pro</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+<!-- Firebase v8 SDK (已移除付費的 Storage，僅保留 App 與 Realtime Database) -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<!-- QRCode & SheetJS (Excel 讀寫核心) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+body { background-color: #f4f6f9; font-family: "Microsoft JhengHei", sans-serif; touch-action: manipulation; user-select: none; }
+.hidden { display: none !important; }
+.full-screen { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 15px; }
+.btn-opt { height: 60px; font-size: 20px; margin-bottom: 10px; border-radius: 12px; font-weight: bold; width: 100%; border: 3px solid transparent; color: white; transition: all 0.2s; opacity: 1; }
+.btn-opt:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-0 { background: #e74c3c; } .btn-1 { background: #3498db; } .btn-2 { background: #f1c40f; color: #333; } .btn-3 { background: #2ecc71; }
+.selected-opt { border: 5px solid #333 !important; transform: scale(1.02); box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+#btn-submit-answer, #btn-student-next { height: 60px; font-size: 24px; font-weight: bold; border-radius: 50px; margin-top: 10px; box-shadow: 0 4px 10px rgba(0,123,255,0.4); }
+.q-image { max-height: 200px; max-width: 100%; border-radius: 8px; border: 2px solid #ddd; }
+.overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.85); z-index: 2000; display: flex; align-items: center; justify-content: center; flex-direction: column; color: white; text-align: center; }
+.status-overlay { position: fixed; bottom: 0; left: 0; width: 100%; height: auto; background: rgba(0,0,0,0.9); color: white; padding: 20px; text-align: center; z-index: 1000; border-top-left-radius: 20px; border-top-right-radius: 20px; border-top: 5px solid #f1c40f; }
+#countdown-display { font-size: 5rem; font-weight: bold; color: #ffeb3b; text-shadow: 2px 2px 4px #000; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1500; pointer-events: none; }
+.t-panel { background: white; padding: 15px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.correct-btn { border: 5px solid #fff !important; box-shadow: 0 0 20px #2ecc71 !important; transform: scale(1.02); opacity: 1 !important; }
+.top-badges-container { position: absolute; top: 10px; left: 10px; z-index: 100; display: flex; gap: 8px; align-items: center; }
+.team-badge { background: #6c5ce7; color: white; padding: 5px 15px; border-radius: 20px; font-weight: bold; font-size: 1.1rem; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+.my-score-badge { background: #ff7675; color: white; padding: 5px 15px; border-radius: 20px; font-weight: bold; font-size: 1.1rem; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+#t-q-preview-area { font-size: 1.3rem; margin-bottom: 15px; background: #f8f9fa; padding: 10px; border-radius: 8px;}
+.t-opt-tag { font-weight: bold; margin-right: 10px; color: #fff; padding: 2px 8px; border-radius: 5px; font-size: 0.9rem;}
+#t-ans-display { font-size: 1.5rem; font-weight: bold; margin-top: 10px; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+#teacher-live-ranking { max-height: 300px; overflow-y: auto; background: #fff; border: 1px solid #ddd; padding: 10px; border-radius: 8px; }
+.rank-row { display: flex; justify-content: space-between; padding: 5px; border-bottom: 1px solid #eee; }
+.rank-row:first-child { font-weight: bold; color: #d35400; font-size: 1.1em; }
+#qrcode img { margin: auto; border: 5px solid #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+#group-status-area, #all-status-area { border-left: 5px solid #198754; font-size: 0.95rem; }
+.list-finish { color: #198754; font-weight: bold; }
+.list-unfinish { color: #dc3545; }
+#stats-overlay .container { max-width: 95%; width: 95%; max-height: 95vh; }
+.stats-table { width: 100%; color: white; text-align: left; margin-top: 10px; border-collapse: collapse; font-size: 1.5rem; table-layout: fixed; }
+.stats-table th, .stats-table td { border-bottom: 1px solid #555; padding: 15px; word-wrap: break-word; }
+.stats-table th { color: #f1c40f; font-size: 2rem; }
+.stats-table td { font-size: 1.8rem; }
+.mg-student-card { border: 1px solid #ccc; padding: 10px; margin-bottom: 5px; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; background: #f8f9fa;}
+#live-buzzer-banner { position: fixed; top: 0; left: 0; width: 100%; background: rgba(0,0,0,0.9); padding: 15px; text-align: center; z-index: 2500; border-bottom: 5px solid #3498db; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+</style>
+</head>
+<body>
+
+<div id="loading" class="overlay"><div class="spinner-border text-light mb-3" role="status"></div><h3>系統連線中...</h3></div>
+<div id="live-buzzer-banner" class="hidden">
+    <h3 id="live-buzzer-text" class="text-white m-0 fw-bold"></h3>
+</div>
+
+<div class="container" style="max-width: 900px;">
+<!-- 登入畫面 -->
+<div id="view-login" class="full-screen">
+<div class="card p-4 shadow-lg border-0 rounded-3">
+<h2 class="text-center mb-4 fw-bold text-primary"><i class="fas fa-shapes"></i> 互動搶答系統</h2>
+<div class="row align-items-center">
+<div class="col-md-7 order-2 order-md-1">
+<div id="form-student">
+<div class="form-floating mb-2"><select id="s-grade" class="form-select"><option value="">載入中...</option></select><label>年級</label></div>
+<div class="form-floating mb-2"><select id="s-class" class="form-select"><option value="">載入中...</option></select><label>班級</label></div>
+<div class="form-floating mb-2"><select id="s-num" class="form-select"></select><label>座號</label></div>
+<div class="form-floating mb-4"><select id="s-name" class="form-select"><option value="">載入中...</option></select><label>姓名</label></div>
+<button onclick="studentLogin()" class="btn btn-primary btn-lg w-100 fw-bold py-3">進入教室</button>
+<div class="text-center mt-3"><a href="javascript:void(0)" onclick="toggleRole('teacher')" class="text-secondary small">我是老師 (管理員)</a></div>
+</div>
+<div id="form-teacher" class="hidden">
+<h4 class="text-center text-danger mb-3">教師登入</h4>
+<div class="mb-3"><input type="text" id="t-id" class="form-control" placeholder="帳號"></div>
+<div class="mb-3"><input type="password" id="t-pwd" class="form-control" placeholder="密碼"></div>
+<button id="btn-t-login" onclick="teacherLogin()" class="btn btn-danger w-100 mb-3">登入</button>
+<div class="text-center"><a href="javascript:void(0)" onclick="toggleRole('student')" class="text-secondary">返回學生登入</a></div>
+</div>
+</div>
+<div class="col-md-5 text-center order-1 order-md-2 mb-4 mb-md-0">
+<h5 class="text-muted mb-3"><i class="fas fa-mobile-alt"></i> 行動裝置掃描登入</h5>
+<div id="qrcode" class="d-flex justify-content-center p-2 bg-light rounded"></div>
+<small class="text-muted mt-2 d-block">掃描上方條碼即可快速進入</small>
+</div>
+</div>
+</div>
+<div class="text-center mt-3 text-muted small">版權說明：設計者 新竹市朝山國小蘇仁宗 (Vercel + Firebase 版)</div>
+</div>
+
+<!-- 學生端畫面 -->
+<div id="view-student" class="hidden pt-3">
+<div class="top-badges-container">
+    <div id="my-team-badge" class="team-badge hidden"></div>
+    <div class="my-score-badge">得分: <span id="my-score-val">0</span></div>
+</div>
+<div class="card p-3 mb-3 border-0 shadow-sm mt-5">
+<div class="d-flex justify-content-between align-items-center mb-2">
+<span id="s-status-text" class="badge bg-secondary">等待中</span>
+<small class="text-muted" id="s-player-info"></small>
+</div>
+<h4 id="s-q-text" class="fw-bold text-dark mb-3">等待老師出題...</h4>
+<div id="s-img-area" class="q-image-container hidden"><img id="s-q-img" class="q-image" src=""></div>
+</div>
+<div id="s-options-area"></div>
+<div id="s-essay-area" class="hidden mt-3 text-start">
+  <textarea id="essay-text" class="form-control mb-3" rows="4" placeholder="請在此輸入文字回覆... (可選)" style="font-size: 1.2rem;"></textarea>
+  <label class="form-label fw-bold text-dark">上傳照片/檔案 (可選):</label>
+  <input type="file" id="essay-file" class="form-control mb-3">
+  <div id="uploading-msg" class="text-primary fw-bold hidden mb-2"><i class="fas fa-spinner fa-spin"></i> 檔案上傳中，請稍候...</div>
+</div>
+<button id="btn-submit-answer" onclick="confirmSubmit()" class="btn btn-warning w-100 text-dark hidden">🚀 確認送出</button>
+<div id="countdown-display" class="hidden"></div>
+<div id="s-status-overlay" class="status-overlay hidden">
+<h3 id="s-overlay-msg"></h3>
+<div id="s-winner-info" class="fs-4 text-warning mt-2"></div>
+<button id="btn-overlay-next" onclick="nextLocalQ()" class="btn btn-lg btn-light text-primary fw-bold mt-3 shadow-sm hidden">下一題 <i class="fas fa-arrow-right"></i></button>
+</div>
+</div>
+
+<!-- 教師端主控台 -->
+<div id="view-teacher" class="hidden">
+<audio id="bg-music" loop preload="auto"></audio>
+<audio id="sfx-sound" preload="auto"></audio>
+<audio id="sfx-wrong" preload="auto"></audio>
+
+<div class="t-panel mt-3 bg-dark text-white d-flex justify-content-between align-items-center">
+<h5 class="m-0"><i class="fas fa-chalkboard-teacher"></i> 主控台</h5>
+<div>
+<span class="badge bg-success me-2">學生: <span id="online-count">0</span></span>
+<button onclick="openConfigModal()" class="btn btn-sm btn-outline-info me-1"><i class="fas fa-cog"></i> 匯入/設定</button>
+<button onclick="resetScores()" class="btn btn-sm btn-outline-light">重置成績</button>
+</div>
+</div>
+
+<div class="t-panel">
+<div class="d-flex justify-content-between mb-2">
+<h6 class="text-primary fw-bold">1. 設置與音樂</h6>
+<div>
+<button onclick="playMusic()" class="btn btn-sm btn-outline-success"><i class="fas fa-play"></i> 播放</button>
+<button onclick="stopMusic()" class="btn btn-sm btn-outline-danger"><i class="fas fa-stop"></i> 停止</button>
+</div>
+</div>
+<div class="input-group mb-2">
+<select id="sheet-select" class="form-select"><option>載入中...</option></select>
+<button onclick="loadBank()" class="btn btn-primary">載入</button>
+</div>
+<div class="btn-group w-100 mb-2" role="group">
+<button onclick="setMode('speed')" class="btn btn-outline-danger">⚡ 搶答(5秒)</button>
+<button onclick="setMode('all')" class="btn btn-outline-primary">👥 全班(自助)</button>
+<button onclick="setMode('group')" class="btn btn-outline-warning">🦅 分組</button>
+<button onclick="setMode('discuss')" class="btn btn-outline-info">💬 自由討論</button>
+</div>
+<div id="cur-mode-display" class="text-center text-muted small">當前模式: 預設</div>
+
+<!-- 共用的「分組及討論」控制區 -->
+<div id="group-ctrl" class="hidden mt-2 p-2 bg-light border rounded">
+<div class="d-flex align-items-center mb-2">
+<select id="group-size" class="form-select form-select-sm me-2" style="width: 80px;">
+  <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+  <option value="4" selected>4</option><option value="5">5</option><option value="6">6</option>
+  <option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
+</select>
+<span class="me-2 text-dark">人/組</span>
+<button onclick="autoGroup()" class="btn btn-sm btn-warning w-100 me-1">隨機分組</button>
+<button onclick="openManualGroupUI()" class="btn btn-sm btn-info w-100 text-white">手動分組</button>
+</div>
+<div class="d-flex gap-2">
+<button onclick="saveGroupsToStorage()" class="btn btn-sm btn-outline-primary w-50"><i class="fas fa-save"></i> 儲存名單並下載</button>
+<button onclick="loadGroupsFromStorage()" class="btn btn-sm btn-outline-success w-50"><i class="fas fa-folder-open"></i> 載入已存名單</button>
+</div>
+<div class="mt-2 w-100">
+<button id="btn-download-group-scores" onclick="downloadGroupScores()" class="btn btn-success btn-sm w-100 fw-bold py-2">
+  <i class="fas fa-file-excel"></i> 下載各組成績 (Excel)
+</button>
+</div>
+</div>
+</div>
+
+<div class="t-panel">
+<h6 class="border-bottom pb-2 text-primary fw-bold">2. 出題控制 <span id="q-progress" class="float-end text-muted small"></span></h6>
+<div id="t-q-preview-area">
+<div id="t-q-preview" class="fw-bold mb-2">...</div>
+<ul id="t-opt-list" class="list-unstyled mb-0" style="font-size: 1rem;"></ul>
+<button id="btn-download-essay" onclick="downloadEssayAns()" class="btn btn-secondary w-100 text-white fw-bold mt-3 hidden"><i class="fas fa-file-alt"></i> 下載本題問答回覆 (Excel)</button>
+<div id="group-status-area" class="alert alert-light mt-2 hidden"></div>
+<div id="all-status-area" class="alert alert-light mt-2 hidden"></div>
+<div id="t-ans-display" class="alert alert-danger hidden" role="alert" style="display:none;"></div>
+</div>
+
+<div class="row g-2">
+<div class="col-4"><button id="btn-next-q" onclick="nextQ()" class="btn btn-success w-100 py-3 fw-bold">下一題/開始</button></div>
+<div class="col-4"><button id="btn-reveal" onclick="revealAns()" class="btn btn-warning w-100 py-3 fw-bold text-dark">公布答案/給分</button></div>
+<div class="col-4"><button id="btn-end" onclick="endQuiz()" class="btn btn-danger w-100 py-3 fw-bold">作答結束</button></div>
+</div>
+
+<div id="download-area" class="mt-2 row g-2 hidden">
+  <div class="col-6">
+    <button onclick="downloadGrades()" class="btn btn-info w-100 text-white fw-bold">
+      <i class="fas fa-file-download"></i> 下載全班成績 (Excel)
+    </button>
+  </div>
+  <div class="col-6">
+    <button onclick="showStats()" class="btn btn-primary w-100 text-white fw-bold">
+      <i class="fas fa-chart-bar"></i> 顯示近一次統計
+    </button>
+  </div>
+</div>
+</div>
+
+<div class="t-panel">
+<h6 class="text-center text-dark fw-bold border-bottom pb-2">🏆 即時得分排名</h6>
+<div id="teacher-live-ranking">載入中...</div>
+</div>
+</div>
+
+<!-- 排名畫面 -->
+<div id="view-ranking" class="hidden text-center pt-5" style="background: #2c3e50; min-height: 100vh; color: white;">
+<h1 class="text-warning mb-4"><i class="fas fa-trophy"></i> 最終排名</h1>
+<div id="student-rank-ctrl" class="mb-3"><button onclick="studentCloseRanking()" class="btn btn-light rounded-pill px-4 fw-bold">🔙 結束顯示 (回等待畫面)</button></div>
+<div id="rank-list" class="list-group w-75 mx-auto text-start text-dark fs-5 mb-5"></div>
+</div>
+
+<!-- 統計畫面 -->
+<div id="stats-overlay" class="overlay hidden">
+<div class="container" style="overflow-y:auto; background:rgba(0,0,0,0.95); padding:20px; border-radius:15px; border: 2px solid #f1c40f;">
+<h2 class="text-warning mb-4 fw-bold" style="font-size:2.5rem;">📊 近一次測驗成績統計</h2>
+<div id="stats-content">載入中...</div>
+<div id="stats-close-btn" class="text-center mt-4 hidden">
+<button onclick="closeStats()" class="btn btn-light btn-lg fw-bold px-5 py-3 fs-3">關閉視窗</button>
+</div>
+</div>
+</div>
+
+<!-- 分組作答詳情與評分 -->
+<div id="group-detail-overlay" class="overlay hidden">
+<div class="container" style="overflow-y:auto; background:rgba(0,0,0,0.95); padding:20px; border-radius:15px; border: 2px solid #3498db; max-width: 95%; max-height: 95vh;">
+<div class="d-flex justify-content-between align-items-center mb-4">
+<h2 class="text-info fw-bold m-0" style="font-size:2.5rem;"><i class="fas fa-search-plus"></i> 各組作答情形及內容</h2>
+<button id="group-detail-close-btn" onclick="hideGroupDetail()" class="btn btn-outline-light btn-lg"><i class="fas fa-times"></i></button>
+</div>
+<div id="group-detail-content">載入中...</div>
+<div id="batch-score-container" class="text-center mt-4 hidden">
+<button onclick="giveAllDiscussPoints()" class="btn btn-warning btn-lg fw-bold px-5 py-3 fs-3 shadow">🚀 統一給分</button>
+</div>
+<div id="group-detail-close-btn2" class="text-center mt-4">
+<button onclick="hideGroupDetail()" class="btn btn-light btn-lg fw-bold px-5 py-3 fs-3">關閉視窗</button>
+</div>
+</div>
+</div>
+
+<!-- 重置確認視窗 -->
+<div id="reset-confirm-overlay" class="overlay hidden">
+<div class="card p-4 shadow-lg border-0 rounded-3 text-center" style="max-width: 400px; background: white; color: #333;">
+<h4 class="mb-4 text-danger fw-bold"><i class="fas fa-exclamation-triangle"></i> 警告</h4>
+<p class="mb-4 fs-5 fw-bold">重置後學生成績會全部清空，<br>若尚未下載全班成績，請按取消。</p>
+<div class="d-flex justify-content-center gap-2">
+<button onclick="executeReset()" class="btn btn-danger btn-lg fw-bold w-50">繼續重置</button>
+<button onclick="closeResetConfirm()" class="btn btn-secondary btn-lg fw-bold w-50">取消</button>
+</div>
+</div>
+</div>
+
+<!-- 手動分組視窗 -->
+<div id="manual-group-overlay" class="overlay hidden">
+<div class="container bg-white text-dark p-4 rounded" style="max-height:90vh; overflow-y:auto; max-width: 600px;">
+<h3 class="fw-bold mb-3 text-primary"><i class="fas fa-users-cog"></i> 手動分組設定</h3>
+<div class="input-group mb-3">
+<span class="input-group-text">設定總組數</span>
+<select id="mg-group-count" class="form-select" onchange="renderManualGroupList()">
+  <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+  <option value="5">5</option><option value="6" selected>6</option><option value="7">7</option><option value="8">8</option>
+  <option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+  <option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option>
+  <option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+</select>
+</div>
+<div class="alert alert-info py-2 small">請為每位上線學生選擇所屬組別，完成後點擊套用分組。</div>
+<div id="mg-student-list" class="mb-3 text-start" style="max-height: 50vh; overflow-y: auto; padding-right: 5px;"></div>
+<div class="d-flex justify-content-center gap-3">
+<button class="btn btn-primary btn-lg fw-bold" onclick="applyManualGroups()">✅ 套用分組</button>
+<button class="btn btn-secondary btn-lg fw-bold" onclick="hide('manual-group-overlay')">❌ 取消</button>
+</div>
+</div>
+</div>
+
+<!-- 系統設定與 Excel 匯入視窗 -->
+<div id="config-overlay" class="overlay hidden">
+<div class="container bg-white text-dark p-4 rounded text-start" style="max-height:90vh; overflow-y:auto; max-width: 750px;">
+<div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+  <h4 class="fw-bold text-primary m-0"><i class="fas fa-file-excel"></i> 系統設定與題庫匯入</h4>
+  <button class="btn btn-sm btn-outline-secondary" onclick="hide('config-overlay')"><i class="fas fa-times"></i></button>
+</div>
+
+<div class="alert alert-primary">
+  <h6 class="fw-bold"><i class="fas fa-upload"></i> 步驟 1：直接匯入您原有的 Google 試算表 (.xlsx)</h6>
+  <p class="small mb-2">請從 Google 試算表點選「檔案 ＞ 下載 ＞ Microsoft Excel (.xlsx)」，並在此上傳。系統會自動讀取 <code>測驗設定</code> 與所有題庫工作表並存入雲端！</p>
+  <div class="input-group">
+    <input type="file" id="excel-import-file" accept=".xlsx,.xls" class="form-control">
+    <button onclick="importExcelWorkbook()" class="btn btn-primary fw-bold">解析並儲存至系統</button>
+  </div>
+  <div class="mt-2">
+    <button onclick="downloadSampleExcel()" class="btn btn-sm btn-outline-dark"><i class="fas fa-download"></i> 下載標準格式範例檔 (.xlsx)</button>
+  </div>
+</div>
+
+<h6 class="fw-bold text-secondary mt-3 border-bottom pb-1">個別題庫管理</h6>
+<div id="bank-manager-list" class="mb-2"><p class="small text-muted mb-0">載入中...</p></div>
+<div id="bank-manager-preview" class="mb-3"></div>
+
+<h6 class="fw-bold text-secondary mt-3 border-bottom pb-1">步驟 2：手動微調系統參數 (同步至 Firebase)</h6>
+<div class="row g-2 mb-2">
+  <div class="col-md-6">
+    <label class="form-label small fw-bold">管理員帳號</label>
+    <input type="text" id="cfg-admin-id" class="form-control form-control-sm">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label small fw-bold">管理員密碼</label>
+    <input type="text" id="cfg-admin-pwd" class="form-control form-control-sm">
+  </div>
+</div>
+<div class="row g-2 mb-2">
+  <div class="col-md-6">
+    <label class="form-label small fw-bold">背景音樂網址 (BGM)</label>
+    <input type="text" id="cfg-bgm" class="form-control form-control-sm" placeholder="支援 Dropbox 或直接音訊連結">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label small fw-bold">搶答音效網址 (SFX)</label>
+    <input type="text" id="cfg-sfx" class="form-control form-control-sm" placeholder="支援 Dropbox 或直接音訊連結">
+  </div>
+</div>
+<div class="row g-2 mb-2">
+  <div class="col-md-6">
+    <label class="form-label small fw-bold">平衡觸發門檻倍數 (預設 1.5)</label>
+    <input type="number" step="0.1" id="cfg-ghost-trigger" class="form-control form-control-sm">
+  </div>
+  <div class="col-md-6">
+    <label class="form-label small fw-bold">平衡解除門檻倍數 (預設 1.2)</label>
+    <input type="number" step="0.1" id="cfg-ghost-restore" class="form-control form-control-sm">
+  </div>
+</div>
+<div class="row g-2 mb-2">
+  <div class="col-md-4">
+    <label class="form-label small fw-bold">年級清單 (逗號分隔)</label>
+    <textarea id="cfg-grades" class="form-control form-control-sm" rows="3"></textarea>
+  </div>
+  <div class="col-md-4">
+    <label class="form-label small fw-bold">班級清單 (逗號分隔)</label>
+    <textarea id="cfg-classes" class="form-control form-control-sm" rows="3"></textarea>
+  </div>
+  <div class="col-md-4">
+    <label class="form-label small fw-bold">預設組名 (逗號分隔)</label>
+    <textarea id="cfg-groups" class="form-control form-control-sm" rows="3"></textarea>
+  </div>
+</div>
+<div class="mb-3">
+  <label class="form-label small fw-bold">學生顯示姓名清單 (逗號或換行分隔)</label>
+  <textarea id="cfg-students" class="form-control form-control-sm" rows="3"></textarea>
+</div>
+
+<h6 class="fw-bold text-danger mt-3 border-bottom pb-1">步驟 3：雲端空間清理</h6>
+<div class="alert alert-danger d-flex justify-content-between align-items-center mb-3 py-2">
+  <div class="small">
+    <strong>刪除 Cloudinary 學生上傳的圖檔案</strong><br>
+    一鍵清空 <code>classroom_uploads</code> 資料夾內的所有圖片，釋放免費空間。
+  </div>
+  <button id="btn-delete-cloudinary" onclick="deleteCloudinaryImages()" class="btn btn-danger btn-sm fw-bold text-nowrap ms-2">
+    <i class="fas fa-trash-alt"></i> 刪除 Cloudinary 圖片
+  </button>
+</div>
+
+<div class="d-flex justify-content-end gap-2">
+  <button onclick="saveManualConfig()" class="btn btn-success fw-bold px-4">💾 儲存設定</button>
+  <button onclick="hide('config-overlay')" class="btn btn-secondary px-4">關閉</button>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+// ========================================================
+// ⚠️⚠️ 1. Firebase Config ⚠️⚠️
+// ========================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyB3bcRwce5wr_Ouj-qp_vdbWaPT3oxQs4I",
+  authDomain: "quiz-battle-20261221.firebaseapp.com",
+  databaseURL: "https://quiz-battle-20261221-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "quiz-battle-20261221",
+  storageBucket: "quiz-battle-20261221.firebasestorage.app",
+  messagingSenderId: "806487596983",
+  appId: "1:806487596983:web:dbefa66c3544d08b131232"
+};
+
+// ========================================================
+// ⚠️⚠️ 2. Cloudinary 免費檔案上傳設定 (請填入您的資料) ⚠️⚠️
+// ========================================================
+const CLOUDINARY_CLOUD_NAME = "wepp9ogz";
+const CLOUDINARY_UPLOAD_PRESET = "quiz_battle_20261221";
+
+// ========================================================
+let db;
+let myRole = '';
+let myInfo = {};
+let qBank = [];
+let curQIdx = -1;
+let curMode = 'speed';
+let systemConfig = {
+  adminId: 'admin',
+  adminPwd: '1234',
+  bgmUrl: '',
+  sfxUrl: '',
+  grades: ['一年級', '二年級', '三年級', '四年級', '五年級', '六年級'],
+  classes: ['忠班', '孝班', '仁班'],
+  groupNames: ["獅子", "老虎", "老鷹", "鯊魚", "獵豹", "野狼", "熊貓", "狐狸", "袋鼠", "黑熊", "梅花鹿", "貓頭鷹", "吉娃娃", "柴犬", "海豚", "龍蝦", "企鵝", "無尾熊", "長頸鹿", "大象", "犀牛", "河馬", "斑馬", "孔雀"],
+  studentNames: ['測試學生1', '測試學生2', '測試學生3'],
+  ghostTrigger: 1.5,
+  ghostRestore: 1.2
+};
+let selectedAnsIndex = null;
+let countdownTimer = null;
+let lastPlayersSnap = null;
+let lastTeamsSnap = null;
+let lastAnswersSnap = null;
+let hasPlayedFinishSound = false;
+let currentBankName = "";
+let pageLoadTime = Date.now();
+let currentGameState = {};
+let isFirstGameStateLoad = false;
+let localQBank = null;
+let localQIdx = 0;
+let localStartTime = 0;
+let serverTimeOffset = 0;
+
+// 防閃爍狀態控制旗標
+let isAttemptingLock = false;
+let localIsWinner = false;
+let hasSubmittedThisQ = false;
+
+const DEFAULT_SFX = "https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg";
+const DEFAULT_WRONG_SFX = "https://actions.google.com/sounds/v1/alarms/beep_short.ogg";
+
+const $ = (id) => document.getElementById(id);
+const show = (id) => { const el = $(id); if(el) { el.classList.remove('hidden'); el.style.display = ''; } };
+const hide = (id) => { const el = $(id); if(el) { el.classList.add('hidden'); el.style.display = 'none'; } };
+
+function convertMediaUrl(url) {
+  if(!url) return "";
+  url = String(url).trim();
+  if (url.indexOf('drive.google.com') !== -1) {
+    const match = url.match(/[-\w]{25,}/);
+    if (match) return "https://drive.google.com/uc?export=download&id=" + match[0];
+  }
+  if (url.indexOf('dropbox.com') !== -1) {
+    if (url.indexOf('dl=') !== -1) {
+      return url.replace(/dl=[01]/g, 'raw=1');
+    } else if (url.indexOf('?') !== -1) {
+      return url + "&raw=1";
+    } else {
+      return url + "?raw=1";
+    }
+  }
+  return url;
+}
+
+window.onload = () => {
+  try {
+    if (typeof firebase === 'undefined') {
+      hide('loading');
+      return alert("無法連線至系統核心 (Firebase SDK 未載入)");
+    }
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    db = firebase.database();
+
+    db.ref('.info/serverTimeOffset').on('value', snap => {
+      serverTimeOffset = snap.val() || 0;
+    });
+
+    db.ref('.info/connected').on('value', snap => {
+      if (snap.val() === true && myRole === 'student' && myInfo && myInfo.id) {
+        const playerRef = db.ref(`players/${myInfo.id}`);
+        playerRef.update({ online: true });
+        playerRef.onDisconnect().update({ online: false });
+      }
+    });
+
+    new QRCode(document.getElementById("qrcode"), {
+      text: window.location.origin + window.location.pathname,
+      width: 180,
+      height: 180
+    });
+
+    const numSel = $('s-num');
+    for(let i=1; i<=50; i++) {
+      let opt = document.createElement('option');
+      opt.value = i < 10 ? '0'+i : i;
+      opt.innerText = i + '號';
+      numSel.appendChild(opt);
+    }
+
+    db.ref('systemConfig').on('value', snap => {
+      const val = snap.val();
+      if (val) {
+        systemConfig = Object.assign({}, systemConfig, val);
+      } else {
+        db.ref('systemConfig').set(systemConfig);
+      }
+      applyConfigToUI();
+      hide('loading');
+    });
+
+    db.ref('questionBanks').on('value', snap => {
+      const sel = $('sheet-select');
+      sel.innerHTML = '';
+      let defaultOpt = document.createElement('option');
+      defaultOpt.innerText = "請選擇題庫";
+      defaultOpt.selected = true;
+      defaultOpt.disabled = true;
+      sel.appendChild(defaultOpt);
+
+      if (snap.exists()) {
+        snap.forEach(child => {
+          let opt = document.createElement('option');
+          opt.value = child.key;
+          opt.innerText = child.key;
+          sel.appendChild(opt);
+        });
+      }
+    });
+
+  } catch (e) {
+    hide('loading');
+    console.error(e);
+    alert("系統連線錯誤：" + e.message);
+  }
+};
+
+function applyConfigToUI() {
+  const gradeSel = $('s-grade');
+  gradeSel.innerHTML = '';
+  (systemConfig.grades || []).forEach(g => {
+    let opt = document.createElement('option');
+    opt.value = g; opt.innerText = g;
+    gradeSel.appendChild(opt);
+  });
+
+  const classSel = $('s-class');
+  classSel.innerHTML = '';
+  (systemConfig.classes || []).forEach(c => {
+    let opt = document.createElement('option');
+    opt.value = c; opt.innerText = c;
+    classSel.appendChild(opt);
+  });
+
+  const nameSel = $('s-name');
+  if (nameSel && systemConfig.studentNames) {
+    nameSel.innerHTML = '';
+    systemConfig.studentNames.forEach(n => {
+      let opt = document.createElement('option');
+      opt.value = n; opt.innerText = n;
+      nameSel.appendChild(opt);
+    });
+  }
+
+  if(systemConfig.bgmUrl) $('bg-music').src = convertMediaUrl(systemConfig.bgmUrl);
+  $('sfx-sound').src = systemConfig.sfxUrl ? convertMediaUrl(systemConfig.sfxUrl) : DEFAULT_SFX;
+  $('sfx-wrong').src = systemConfig.wrongSfxUrl ? convertMediaUrl(systemConfig.wrongSfxUrl) : DEFAULT_WRONG_SFX;
+}
+
+// ========================================================
+// 系統設定與 Excel 匯入/匯出模組
+// ========================================================
+function openConfigModal() {
+  $('cfg-admin-id').value = systemConfig.adminId || 'admin';
+  $('cfg-admin-pwd').value = systemConfig.adminPwd || '1234';
+  $('cfg-bgm').value = systemConfig.bgmUrl || '';
+  $('cfg-sfx').value = systemConfig.sfxUrl || '';
+  $('cfg-ghost-trigger').value = systemConfig.ghostTrigger || 1.5;
+  $('cfg-ghost-restore').value = systemConfig.ghostRestore || 1.2;
+  $('cfg-grades').value = (systemConfig.grades || []).join(', ');
+  $('cfg-classes').value = (systemConfig.classes || []).join(', ');
+  $('cfg-groups').value = (systemConfig.groupNames || []).join(', ');
+  $('cfg-students').value = (systemConfig.studentNames || []).join('\n');
+  show('config-overlay');
+  renderBankManager();
+}
+
+function saveManualConfig() {
+  const newCfg = {
+    adminId: $('cfg-admin-id').value.trim() || 'admin',
+    adminPwd: $('cfg-admin-pwd').value.trim() || '1234',
+    bgmUrl: $('cfg-bgm').value.trim(),
+    sfxUrl: $('cfg-sfx').value.trim(),
+    ghostTrigger: parseFloat($('cfg-ghost-trigger').value) || 1.5,
+    ghostRestore: parseFloat($('cfg-ghost-restore').value) || 1.2,
+    grades: $('cfg-grades').value.split(/[,，\n]/).map(s => s.trim()).filter(Boolean),
+    classes: $('cfg-classes').value.split(/[,，\n]/).map(s => s.trim()).filter(Boolean),
+    groupNames: $('cfg-groups').value.split(/[,，\n]/).map(s => s.trim()).filter(Boolean),
+    studentNames: $('cfg-students').value.split(/[,，\n]/).map(s => s.trim()).filter(Boolean)
+  };
+  db.ref('systemConfig').set(newCfg).then(() => {
+    alert('✅ 系統設定已儲存並同步至雲端！');
+    hide('config-overlay');
+  }).catch(err => alert('儲存失敗：' + err.message));
+}
+
+function importExcelWorkbook() {
+  const fileInput = $('excel-import-file');
+  const file = fileInput.files[0];
+  if (!file) return alert('請先選擇要匯入的 .xlsx 檔案！');
+
+  show('loading');
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    try {
+      const existingSnap = await db.ref('questionBanks').once('value');
+      const existingBankNames = new Set(existingSnap.exists() ? Object.keys(existingSnap.val()) : []);
+      const importedBankNames = [];
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const excludeNames = ['程式說明', '測驗設定', '成績紀錄', '問答回覆', '手動分組紀錄', '分組成績'];
+      const updates = {};
+      let importedBanksCount = 0;
+
+      if (workbook.SheetNames.includes('測驗設定')) {
+        const cfgSheet = workbook.Sheets['測驗設定'];
+        const rows = XLSX.utils.sheet_to_json(cfgSheet, { header: 1, defval: '' });
+        if (rows.length >= 2) {
+          const adminId = String(rows[1][0] || 'admin').trim();
+          const adminPwd = String(rows[1][1] || '1234').trim();
+          const bgmRaw = String(rows[1][2] || '').trim();
+          const sfxRaw = rows[2] ? String(rows[2][2] || '').trim() : '';
+          let ghostTrigger = parseFloat(rows[1][9]);
+          if (isNaN(ghostTrigger) || ghostTrigger <= 0) ghostTrigger = 1.5;
+          let ghostRestore = parseFloat(rows[1][10]);
+          if (isNaN(ghostRestore) || ghostRestore <= 0) ghostRestore = 1.2;
+
+          const grades = [], classes = [], groupNames = [], studentNames = [];
+          for (let r = 1; r < rows.length; r++) {
+            if (rows[r][3]) grades.push(String(rows[r][3]).trim());
+            if (rows[r][4]) classes.push(String(rows[r][4]).trim());
+            if (rows[r][5]) groupNames.push(String(rows[r][5]).trim());
+            if (rows[r][8]) studentNames.push(String(rows[r][8]).trim());
+          }
+
+          updates['systemConfig'] = {
+            adminId,
+            adminPwd,
+            bgmUrl: convertMediaUrl(bgmRaw),
+            sfxUrl: convertMediaUrl(sfxRaw),
+            grades: grades.length ? grades : systemConfig.grades,
+            classes: classes.length ? classes : systemConfig.classes,
+            groupNames: groupNames.length ? groupNames : systemConfig.groupNames,
+            studentNames: studentNames.length ? studentNames : systemConfig.studentNames,
+            ghostTrigger,
+            ghostRestore
+          };
+        }
+      }
+
+      workbook.SheetNames.forEach(sheetName => {
+        if (excludeNames.includes(sheetName)) return;
+        const sheet = workbook.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+        if (rows.length < 2) return;
+
+        const questions = [];
+        for (let r = 1; r < rows.length; r++) {
+          const row = rows[r];
+          if (!row[1] && !row[2]) continue;
+          const optA = String(row[3] || '').trim();
+          const optB = String(row[4] || '').trim();
+          const optC = String(row[5] || '').trim();
+          const optD = String(row[6] || '').trim();
+          const isEssay = (optA === "" && optB === "" && optC === "" && optD === "");
+          const options = [optA, optB, optC, optD];
+          const correctText = String(row[7] || '').trim();
+          let ansIndex = options.indexOf(correctText);
+          if (ansIndex === -1 && !isEssay) ansIndex = 0;
+          let points = parseInt(row[8]);
+          if (isNaN(points)) points = 1;
+
+          questions.push({
+            id: row[0] || r,
+            q: String(row[1] || '').trim(),
+            img: String(row[2] || '').trim(),
+            options: options,
+            ans: ansIndex,
+            points: points,
+            isEssay: isEssay
+          });
+        }
+        if (questions.length > 0) {
+          const safeKey = sheetName.replace(/[.#$\[\]\/]/g, '_');
+          // 疊加匯入：同名題庫自動加序號新增，不取代任何舊題庫
+          let uniqueKey = safeKey;
+          let suffix = 2;
+          while (existingBankNames.has(uniqueKey)) {
+            uniqueKey = `${safeKey} (${suffix})`;
+            suffix++;
+          }
+          existingBankNames.add(uniqueKey);
+          updates[`questionBanks/${uniqueKey}`] = questions;
+          importedBankNames.push(uniqueKey);
+          importedBanksCount++;
+        }
+      });
+
+      db.ref().update(updates).then(() => {
+        hide('loading');
+        fileInput.value = '';
+        renderBankManager();
+        alert(`✅ 匯入成功！共新增 ${importedBanksCount} 個題庫${updates['systemConfig'] ? '及系統設定' : ''}，原有題庫全數保留。${importedBankNames.length ? '\n新增題庫：' + importedBankNames.join('、') : ''}`);
+      }).catch(err => {
+        hide('loading');
+        alert('寫入資料庫失敗：' + err.message);
+      });
+
+    } catch (err) {
+      hide('loading');
+      alert('解析 Excel 失敗，請確認檔案格式：' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ========================================================
+// 個別題庫管理：預覽 / 下載 / 改名 / 刪除
+// ========================================================
+let bankManagerNames = [];
+let bankManagerPreviewName = '';
+
+function escapeBankHtml(value) {
+  return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function bankQuestionsArray(data) {
+  if (Array.isArray(data)) return data.filter(Boolean);
+  if (data && typeof data === 'object') {
+    return Object.keys(data).sort((a, b) => Number(a) - Number(b)).map(k => data[k]).filter(Boolean);
+  }
+  return [];
+}
+
+async function renderBankManager() {
+  const listEl = $('bank-manager-list');
+  if (!listEl || !db) return;
+  try {
+    const snap = await db.ref('questionBanks').once('value');
+    const banks = snap.exists() ? snap.val() : {};
+    bankManagerNames = Object.keys(banks);
+    if (bankManagerNames.length === 0) {
+      listEl.innerHTML = '<p class="small text-muted mb-0">目前尚無題庫，請先由步驟 1 匯入。</p>';
+      return;
+    }
+    listEl.innerHTML = bankManagerNames.map((name, i) => {
+      const count = bankQuestionsArray(banks[name]).length;
+      return `<div class="d-flex justify-content-between align-items-center border rounded px-2 py-1 mb-1">
+        <span class="fw-bold">${escapeBankHtml(name)} <span class="text-muted small">(${count} 題)</span></span>
+        <span class="text-nowrap">
+          <button class="btn btn-sm btn-outline-primary" onclick="previewBank(${i})">預覽</button>
+          <button class="btn btn-sm btn-outline-success" onclick="downloadBank(${i})">下載</button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="renameBank(${i})">改名</button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteBank(${i})">刪除</button>
+        </span>
+      </div>`;
+    }).join('');
+  } catch (err) {
+    listEl.innerHTML = `<p class="small text-danger mb-0">題庫列表載入失敗：${escapeBankHtml(err.message)}</p>`;
+  }
+}
+
+async function previewBank(index) {
+  const name = bankManagerNames[index];
+  const previewEl = $('bank-manager-preview');
+  if (!name || !previewEl) return;
+  if (bankManagerPreviewName === name) {
+    bankManagerPreviewName = '';
+    previewEl.innerHTML = '';
+    return;
+  }
+  try {
+    const snap = await db.ref(`questionBanks/${name}`).once('value');
+    const questions = bankQuestionsArray(snap.val());
+    bankManagerPreviewName = name;
+    const items = questions.map((q, i) => {
+      const options = (q.options || []).map((opt, oi) => {
+        if (!String(opt || '').trim()) return '';
+        const mark = oi === q.ans ? ' <span class="text-success fw-bold">✓ 正確答案</span>' : '';
+        return `<div class="ms-3">${'ABCD'[oi]}. ${escapeBankHtml(opt)}${mark}</div>`;
+      }).join('');
+      const img = q.img ? `<div class="ms-3"><a href="${escapeBankHtml(q.img)}" target="_blank" rel="noopener">圖片連結</a></div>` : '';
+      return `<div class="border-bottom py-2">
+        <div class="fw-bold">${i + 1}. ${escapeBankHtml(q.q || '')} <span class="text-muted small">(${q.points ?? 1} 分${q.isEssay ? '，問答題' : ''})</span></div>
+        ${img}${options}
+      </div>`;
+    }).join('');
+    previewEl.innerHTML = `<div class="border rounded p-2" style="max-height:40vh; overflow-y:auto;">
+      <div class="fw-bold text-primary">題庫預覽：${escapeBankHtml(name)}（共 ${questions.length} 題）</div>${items || '<p class="small text-muted mb-0">此題庫沒有題目。</p>'}
+    </div>`;
+  } catch (err) {
+    alert('預覽題庫失敗：' + err.message);
+  }
+}
+
+async function downloadBank(index) {
+  const name = bankManagerNames[index];
+  if (!name) return;
+  try {
+    const snap = await db.ref(`questionBanks/${name}`).once('value');
+    const questions = bankQuestionsArray(snap.val());
+    const rows = [["ID (編號)", "題目", "圖片網址", "選項A", "選項B", "選項C", "選項D", "正確答案", "配分", "詳解"]];
+    questions.forEach((q, i) => {
+      const options = q.options || [];
+      rows.push([
+        q.id ?? (i + 1),
+        q.q || '',
+        q.img || '',
+        options[0] || '', options[1] || '', options[2] || '', options[3] || '',
+        q.isEssay ? '' : (options[q.ans] || ''),
+        q.points ?? 1,
+        q.explanation || ''
+      ]);
+    });
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    const sheetName = name.replace(/[\\\/\?\*\[\]\:]/g, '_').slice(0, 31) || '題庫';
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    XLSX.writeFile(wb, `${name.replace(/[\\\/:*?"<>|]/g, '_')}.xlsx`);
+  } catch (err) {
+    alert('下載題庫失敗：' + err.message);
+  }
+}
+
+async function renameBank(index) {
+  const oldName = bankManagerNames[index];
+  if (!oldName) return;
+  const input = prompt('請輸入新的題庫名稱：', oldName);
+  if (input === null) return;
+  const newName = input.trim().replace(/[.#$\[\]\/]/g, '_');
+  if (!newName) return alert('題庫名稱不可空白！');
+  if (newName === oldName) return;
+  if (bankManagerNames.includes(newName)) return alert(`已有名為「${newName}」的題庫，請換一個名稱。`);
+  try {
+    const snap = await db.ref(`questionBanks/${oldName}`).once('value');
+    if (!snap.exists()) return alert('找不到此題庫，請重新開啟設定視窗。');
+    const updates = {};
+    updates[`questionBanks/${newName}`] = snap.val();
+    updates[`questionBanks/${oldName}`] = null;
+    await db.ref().update(updates);
+    if (currentBankName === oldName) {
+      currentBankName = newName;
+      db.ref('gameState/bankName').set(newName);
+    }
+    if (bankManagerPreviewName === oldName) {
+      bankManagerPreviewName = '';
+      $('bank-manager-preview').innerHTML = '';
+    }
+    await renderBankManager();
+    alert(`✅ 題庫已改名為「${newName}」。`);
+  } catch (err) {
+    alert('題庫改名失敗：' + err.message);
+  }
+}
+
+async function deleteBank(index) {
+  const name = bankManagerNames[index];
+  if (!name) return;
+  try {
+    const snap = await db.ref(`questionBanks/${name}`).once('value');
+    const count = bankQuestionsArray(snap.val()).length;
+    if (!confirm(`確定要刪除題庫「${name}」（共 ${count} 題）嗎？\n刪除後無法復原，其他題庫不受影響。`)) return;
+    await db.ref(`questionBanks/${name}`).remove();
+    if (bankManagerPreviewName === name) {
+      bankManagerPreviewName = '';
+      $('bank-manager-preview').innerHTML = '';
+    }
+    await renderBankManager();
+    alert(`✅ 已刪除題庫「${name}」。`);
+  } catch (err) {
+    alert('刪除題庫失敗：' + err.message);
+  }
+}
+
+
+function downloadSampleExcel() {
+  const wb = XLSX.utils.book_new();
+  const cfgData = [
+    ["管理員帳號", "管理員密碼", "音效設定", "年級清單", "班級清單", "預設組名", "備註", "學生姓名", "顯示姓名", "觸發門檻倍數", "解除門檻倍數"],
+    ["admin", "1234", "", "一年級", "忠班", "獅子", "", "林明威", "林o威", 1.5, 1.2],
+    ["", "", "", "二年級", "孝班", "老虎", "", "陳庠睿", "陳o睿", "", ""]
+  ];
+  const quizData = [
+    ["ID (編號)", "題目", "圖片網址", "選項A", "選項B", "選項C", "選項D", "正確答案", "配分", "詳解"],
+    [1, "我們透過什麼方式可以購買所需的商品或服務？", "", "金錢", "勞力", "交換禮物", "運氣", "金錢", 3, "課本P12"],
+    [2, "下列哪一項屬於「生產活動」的範疇？", "", "睡覺", "農民種植作物", "玩遊戲", "看風景", "農民種植作物", 3, "課本P12"]
+  ];
+  const essayData = [
+    ["ID (編號)", "題目", "圖片網址", "選項A", "選項B", "選項C", "選項D", "正確答案", "配分", "詳解"],
+    [1, "請寫出台灣周圍的島嶼名稱", "", "", "", "", "", "", 10, ""]
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cfgData), "測驗設定");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(quizData), "測試題庫");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(essayData), "問答題");
+  XLSX.writeFile(wb, "全能課堂搶答系統_標準範本.xlsx");
+}
+
+function exportToExcelFile(sheetName, headers, rows, fileName) {
+  const wb = XLSX.utils.book_new();
+  const aoa = [headers, ...rows];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  XLSX.writeFile(wb, fileName);
+}
+
+// ========================================================
+// 登入與角色控制
+// ========================================================
+function toggleRole(role) {
+  if(role === 'teacher') { hide('form-student'); show('form-teacher'); }
+  else { show('form-student'); hide('form-teacher'); }
+}
+
+function studentLogin() {
+  const grade = $('s-grade').value;
+  const cls = $('s-class').value;
+  const num = $('s-num').value;
+  const name = $('s-name').value.trim();
+  if(!grade || !cls || !num || !name) return alert('請選擇完整資訊');
+
+  const uid = `${grade}_${cls}_${num}`;
+  db.ref(`players/${uid}`).once('value', snapshot => {
+    const val = snapshot.val();
+    if (val && val.online) return alert("此座位已有人登入，請勿重複登入！");
+
+    myRole = 'student';
+    myInfo = { id: uid, name: name, info: `${grade}${cls}${num}號` };
+    const playerRef = db.ref(`players/${uid}`);
+    playerRef.update({ name: name, grade: grade, class: cls, num: num, info: `${grade}${cls}${num}號`, online: true, finished: false });
+    playerRef.onDisconnect().update({ online: false });
+
+    $('s-player-info').innerText = myInfo.info + " " + name;
+    hide('view-login'); show('view-student');
+    isFirstGameStateLoad = true;
+    listenStudent();
+  });
+}
+
+function warmUpAudio() {
+  const sfx = $('sfx-sound');
+  if(sfx) { sfx.volume = 0; sfx.play().then(() => { sfx.pause(); sfx.currentTime = 0; sfx.volume = 1; }).catch(e => console.log(e)); }
+  const wsfx = $('sfx-wrong');
+  if(wsfx) { wsfx.volume = 0; wsfx.play().then(() => { wsfx.pause(); wsfx.currentTime = 0; wsfx.volume = 1; }).catch(e => console.log(e)); }
+}
+
+function teacherLogin() {
+  const id = $('t-id').value;
+  const pwd = $('t-pwd').value;
+
+  if(id === systemConfig.adminId && pwd === systemConfig.adminPwd) {
+    myRole = 'teacher';
+    hide('view-login'); show('view-teacher');
+    warmUpAudio();
+    playMusic();
+    setMode('speed');
+
+    db.ref('gameState').onDisconnect().update({
+      state: 'idle',
+      qData: null,
+      showRanking: false,
+      showStats: false,
+      groupDetail: null,
+      buzzerMsg: null
+    });
+
+    db.ref('players').on('value', snap => {
+      lastPlayersSnap = snap;
+      renderTeacherRanking();
+      renderGroupStatusUI();
+      renderAllModeStatus();
+    });
+
+    db.ref('teams').on('value', snap => {
+      lastTeamsSnap = snap;
+      renderTeacherRanking();
+    });
+
+    db.ref('gameState').once('value', snap => {
+      const st = snap.val();
+      if(st && st.bankName) currentBankName = st.bankName;
+    });
+
+    db.ref('gameState').on('value', snap => {
+      const state = snap.val(); if(!state) return;
+      currentGameState = state;
+
+      if(state.showStats && state.statsHtml) {
+        $('stats-content').innerHTML = state.statsHtml;
+        show('stats-overlay');
+        show('stats-close-btn');
+      } else {
+        hide('stats-overlay');
+      }
+
+      if (state.buzzerMsg) {
+        show('live-buzzer-banner'); $('live-buzzer-text').innerText = state.buzzerMsg;
+      } else {
+        hide('live-buzzer-banner');
+      }
+    });
+    monitorSFX();
+  } else { alert('帳號或密碼錯誤'); }
+}
+
+function renderTeacherRanking() {
+  let rankHtml = '';
+  if(curMode === 'group' || curMode === 'discuss') {
+    if(lastTeamsSnap && lastTeamsSnap.exists()) {
+      const teams = [];
+      lastTeamsSnap.forEach(t => { teams.push({ name: t.key, score: t.val().score || 0 }); });
+      teams.sort((a,b) => b.score - a.score);
+      rankHtml = teams.map((g, i) => `
+        <div class="rank-row"><span>${i+1}. ${g.name}</span><span class="badge bg-warning text-dark rounded-pill">${g.score}</span></div>
+      `).join('');
+    } else {
+      rankHtml = '<div class="text-center text-muted p-2">尚無小組分數資料</div>';
+    }
+    $('online-count').innerText = "-";
+  } else {
+    if(lastPlayersSnap) {
+      let count = 0;
+      let players = [];
+      lastPlayersSnap.forEach(c => {
+        const p = c.val();
+        if(p.grade) {
+          if(p.online) count++;
+          p.displayScore = (p.scores && p.scores[curMode]) ? p.scores[curMode] : 0;
+          players.push(p);
+        }
+      });
+      $('online-count').innerText = count;
+      players.sort((a,b) => b.displayScore - a.displayScore);
+      rankHtml = players.map((p, i) => `
+        <div class="rank-row"><span>${i+1}. ${p.info} ${p.name}</span><span class="badge bg-danger rounded-pill">${p.displayScore}</span></div>
+      `).join('');
+    }
+  }
+  $('teacher-live-ranking').innerHTML = rankHtml;
+}
+
+function playMusic() { $('bg-music').play().catch(e=>console.log(e)); }
+function stopMusic() { $('bg-music').pause(); $('bg-music').currentTime = 0; }
+
+function monitorSFX() {
+  db.ref('answers').off('value');
+  db.ref('answers').on('value', snap => { lastAnswersSnap = snap; renderGroupStatusUI(); });
+  db.ref('answers').off('child_added');
+
+  db.ref('answers').on('child_added', snap => {
+    const val = snap.val();
+    if (val.time && val.time < pageLoadTime) return;
+
+    if(curMode === 'speed') {
+      const audio = $('sfx-sound');
+      if(audio) { audio.currentTime = 0; audio.play().catch(e => console.log(e)); }
+      const playerId = snap.key;
+
+      db.ref(`players/${playerId}`).once('value', pSnap => {
+        const p = pSnap.val();
+        let infoStr = "未知學生";
+        if(p) { infoStr = `${p.info} ${p.name}`; }
+
+        let optText = "(未知選項)";
+        if (val.ans >= 0) {
+          const labels = ['A','B','C','D'];
+          if (qBank[curQIdx] && qBank[curQIdx].options && qBank[curQIdx].options[val.ans]) {
+            optText = `(${labels[val.ans]}) ${qBank[curQIdx].options[val.ans]}`;
+          }
+        }
+
+        const msg = `🔔 ${infoStr} 搶答成功，選擇了： ${optText}`;
+        const display = $('t-ans-display');
+        display.innerHTML = msg;
+        display.className = "alert alert-warning mt-2 fw-bold text-center";
+        display.style.display = "block";
+        show('t-ans-display');
+
+        db.ref('gameState/buzzerMsg').set(msg);
+      });
+    }
+  });
+}
+
+function giveAllDiscussPoints() {
+  const selects = document.querySelectorAll('.score-dropdown');
+  let hasUpdates = false;
+  if(!lastTeamsSnap) return;
+
+  selects.forEach(sel => {
+    const team = sel.getAttribute('data-team');
+    const pts = parseInt(sel.value);
+    if(!isNaN(pts) && pts > 0) {
+      db.ref(`teams/${team}/score`).transaction(s => (s||0) + pts);
+      if(lastPlayersSnap) {
+        lastPlayersSnap.forEach(c => {
+          const p = c.val();
+          if(p.team === team) {
+            db.ref(`players/${c.key}/scores/group`).transaction(s => (s||0) + pts);
+          }
+        });
+      }
+      sel.value = "";
+      hasUpdates = true;
+    }
+  });
+
+  if(hasUpdates) {
+    alert('✅ 統一給分完成！');
+  } else {
+    alert('請先選擇至少一個要給分的小組分數。');
+  }
+}
+
+function updateGroupDetailContent() {
+  const allTeams = new Set();
+  if(lastPlayersSnap) {
+    lastPlayersSnap.forEach(c => { const p = c.val(); if(p.online && p.team) allTeams.add(p.team); });
+  }
+
+  const answers = lastAnswersSnap ? (lastAnswersSnap.val() || {}) : {};
+  const submittedTeams = new Map();
+  Object.values(answers).forEach(ans => {
+    if(ans.team) submittedTeams.set(ans.team, ans);
+  });
+
+  const labels = ['A', 'B', 'C', 'D'];
+  let currentQ = null;
+  if (curQIdx >= 0 && qBank && curQIdx < qBank.length) {
+    currentQ = qBank[curQIdx];
+  }
+
+  let htmlForStudent = `<div class="row g-3 text-start">`;
+  let htmlForTeacher = `<div class="row g-3 text-start">`;
+
+  Array.from(allTeams).sort().forEach(t => {
+    if(submittedTeams.has(t)) {
+      let ansObj = submittedTeams.get(t);
+      let contentHtml = "";
+
+      if (ansObj.ans === -1) {
+        let textRep = ansObj.text ? ansObj.text.replace(/</g, "&lt;").replace(/>/g, "&gt;") : "(無文字)";
+        let fLink = ansObj.fileUrl ? `<a href="${ansObj.fileUrl}" target="_blank" class="text-warning text-decoration-underline mt-2 d-inline-block">📎 查看上傳檔案</a>` : '';
+        contentHtml = `<span style="font-size: 1.5rem;">✅ 已回覆: ${textRep}</span><br>${fLink}`;
+      } else {
+        let ansText = currentQ && currentQ.options && currentQ.options[ansObj.ans] ? currentQ.options[ansObj.ans] : "";
+        contentHtml = `<span style="font-size: 1.8rem;">✅ (${labels[ansObj.ans] || ''}) ${ansText}</span>`;
+      }
+
+      let scoreCtrlHtml = '';
+      if (curMode === 'discuss') {
+        let options = '<option value="">未評</option>';
+        for(let i=1; i<=10; i++) { options += `<option value="${i}">${i} 分</option>`; }
+        scoreCtrlHtml = `
+          <div class="mt-3 d-flex align-items-center bg-light p-2 rounded text-dark">
+          <label class="me-2 fw-bold fs-5 text-primary">評分:</label>
+          <select class="form-select form-select-lg w-auto fw-bold text-center score-dropdown" data-team="${t}">
+          ${options}
+          </select>
+          </div>`;
+      }
+
+      let baseCardHtml = `
+        <div class="col-12 col-md-6">
+        <div class="p-3 border rounded bg-success text-white" style="font-size: 2rem; box-shadow: 0 4px 8px rgba(0,0,0,0.2);">
+        <strong>${t}</strong> <br>
+        ${contentHtml}
+      `;
+
+      htmlForStudent += baseCardHtml + `</div></div>`;
+      htmlForTeacher += baseCardHtml + scoreCtrlHtml + `</div></div>`;
+
+    } else {
+      let noAnsCard = `
+        <div class="col-12 col-md-6">
+        <div class="p-3 border rounded bg-secondary text-white opacity-75" style="font-size: 2rem;">
+        <strong>${t}</strong> <br>
+        <span style="font-size: 1.8rem;">⏳ 尚未作答</span>
+        </div>
+        </div>`;
+      htmlForStudent += noAnsCard;
+      htmlForTeacher += noAnsCard;
+    }
+  });
+
+  htmlForStudent += `</div>`;
+  htmlForTeacher += `</div>`;
+
+  const contentDiv = $('group-detail-content');
+  if(contentDiv) contentDiv.innerHTML = htmlForTeacher;
+
+  if (curMode === 'discuss') {
+    show('batch-score-container');
+  } else {
+    hide('batch-score-container');
+  }
+
+  db.ref('gameState/groupDetail/html').set(htmlForStudent);
+}
+
+function showGroupDetail() {
+  updateGroupDetailContent();
+  show('group-detail-overlay');
+  db.ref('gameState/groupDetail').update({ show: true });
+}
+
+function hideGroupDetail() {
+  hide('group-detail-overlay');
+  db.ref('gameState/groupDetail').update({ show: false });
+}
+
+function renderGroupStatusUI() {
+  const statusDiv = $('group-status-area');
+  if((curMode !== 'group' && curMode !== 'discuss') || !lastPlayersSnap) { hide('group-status-area'); return; }
+
+  show('group-status-area');
+  const allTeams = new Set();
+  lastPlayersSnap.forEach(c => { const p = c.val(); if(p.online && p.team) allTeams.add(p.team); });
+
+  if(allTeams.size === 0) { statusDiv.innerHTML = '<span class="text-muted">等待分組...</span>'; return; }
+
+  const answers = lastAnswersSnap ? (lastAnswersSnap.val() || {}) : {};
+  const submittedTeams = new Map();
+  Object.values(answers).forEach(ans => { if(ans.team) submittedTeams.set(ans.team, ans); });
+
+  const done = []; const waiting = [];
+  Array.from(allTeams).sort().forEach(t => {
+    if(submittedTeams.has(t)) {
+      done.push({team: t, ansData: submittedTeams.get(t)});
+    } else {
+      waiting.push(t);
+    }
+  });
+
+  if(waiting.length === 0 && done.length > 0 && !hasPlayedFinishSound) {
+    const audio = $('sfx-sound');
+    if(audio) { audio.currentTime = 0; audio.play().catch(e => console.log(e)); }
+    hasPlayedFinishSound = true;
+  }
+
+  const labels = ['A', 'B', 'C', 'D'];
+  const html = `
+    <div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="fw-bold"><i class="fas fa-tasks"></i> 作答狀況：</div>
+    <button onclick="showGroupDetail()" class="btn btn-sm btn-primary"><i class="fas fa-search-plus"></i> 放大檢視及評分</button>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+    ${done.length > 0 ? done.map(t => {
+      let badgeTxt = '';
+      if (t.ansData.ans === -1) badgeTxt = '已回覆';
+      else badgeTxt = labels[t.ansData.ans] || '';
+      return `<span class="badge bg-success"><i class="fas fa-check"></i> ${t.team} (${badgeTxt})</span>`;
+    }).join('') : '<span class="text-muted small">尚無組別作答</span>'}
+    ${waiting.map(t => `<span class="badge bg-secondary opacity-50">${t}</span>`).join('')}
+    </div>`;
+
+  statusDiv.innerHTML = html;
+
+  if ($('group-detail-overlay') && !$('group-detail-overlay').classList.contains('hidden')) {
+    updateGroupDetailContent();
+  }
+}
+
+function renderAllModeStatus() {
+  const statusDiv = $('all-status-area');
+  if(curMode !== 'all' || !lastPlayersSnap) { hide('all-status-area'); return; }
+
+  show('all-status-area');
+  const done = [];
+  const ongoing = [];
+  lastPlayersSnap.forEach(c => {
+    const p = c.val();
+    if(p.grade && p.online) {
+      if(p.finished) done.push(p.name);
+      else ongoing.push(p.name);
+    }
+  });
+
+  if(ongoing.length === 0 && done.length > 0 && !hasPlayedFinishSound) {
+    const audio = $('sfx-sound');
+    if(audio) { audio.currentTime = 0; audio.play().catch(e => console.log(e)); }
+    hasPlayedFinishSound = true;
+  }
+
+  statusDiv.innerHTML = `
+    <div class="row">
+    <div class="col-6"><h6 class="list-finish">✅ 已完成 (${done.length})</h6><small>${done.join(', ') || '無'}</small></div>
+    <div class="col-6"><h6 class="list-unfinish">⏳ 進行中 (${ongoing.length})</h6><small>${ongoing.join(', ') || '無'}</small></div>
+    </div>
+  `;
+}
+
+function loadBank() {
+  const sheet = $('sheet-select').value;
+  if(!sheet || sheet === "請選擇題庫") return alert("請先選擇一個題庫！");
+
+  show('loading');
+  db.ref(`questionBanks/${sheet}`).once('value').then(snap => {
+    const data = snap.val();
+    if (!data || data.length === 0) {
+      hide('loading');
+      return alert("題庫內容為空！");
+    }
+
+    const hasBlankOptions = data.some(q => q.isEssay || !q.options || q.options.length === 0);
+    if (hasBlankOptions && ['speed', 'all', 'group'].includes(curMode)) {
+      alert('搶答模式與全班模式、分組模式不接受答案選項皆為空白的題庫，提醒重新選擇題庫或切換為自由討論模式。');
+      hide('loading');
+      $('sheet-select').selectedIndex = 0;
+      return;
+    }
+
+    const shuffled = [...data];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+
+    currentBankName = sheet;
+    db.ref('gameState/bankName').set(sheet);
+
+    db.ref('players').once('value', pSnap => {
+      const updates = {};
+      pSnap.forEach(p => {
+        updates[`players/${p.key}/finished`] = false;
+        updates[`players/${p.key}/quizHistory`] = null;
+        updates[`players/${p.key}/scores/all`] = 0;
+      });
+      db.ref().update(updates);
+    });
+
+    hide('loading');
+    qBank = shuffled;
+    curQIdx = -1;
+    alert(`載入成功！共 ${shuffled.length} 題 (題目已自動隨機打亂)`);
+    $('q-progress').innerText = `共 ${shuffled.length} 題`;
+    $('t-q-preview').innerText = "準備就緒";
+    $('t-opt-list').innerHTML = "";
+    hide('t-ans-display'); hide('group-status-area'); hide('all-status-area'); hide('btn-download-essay');
+  }).catch(err => {
+    hide('loading');
+    alert("讀取題庫失敗：" + err.message);
+  });
+}
+
+function setMode(mode) {
+  if (qBank && qBank.length > 0 && ['speed', 'all', 'group'].includes(mode)) {
+    const hasBlankOptions = qBank.some(q => q.isEssay || !q.options || q.options.length === 0);
+    if (hasBlankOptions) {
+      alert('此題庫包含答案選項皆為空白的題目，不適用於搶答、全班或分組模式。提醒重新選擇題庫或保持在自由討論模式。');
+      return;
+    }
+  }
+
+  curMode = mode;
+  hasPlayedFinishSound = false;
+  db.ref('answers').remove();
+  db.ref('gameState').update({
+    mode: mode,
+    state: 'idle',
+    qData: null,
+    showRanking: false,
+    showStats: false,
+    buzzerMsg: null
+  });
+
+  const map = {'speed': '⚡ 搶答模式', 'all': '👥 全班模式(自助)', 'group': '🦅 分組模式', 'discuss': '💬 自由討論'};
+  $('cur-mode-display').innerText = `目前設定: ${map[mode]}`;
+
+  if(mode === 'group' || mode === 'discuss') show('group-ctrl'); else hide('group-ctrl');
+
+  const btnNext = $('btn-next-q');
+  const btnReveal = $('btn-reveal');
+  const btnEnd = $('btn-end');
+
+  if(mode === 'all') {
+    btnNext.innerText = "開始測驗";
+    hide('btn-reveal');
+    btnEnd.innerText = "作答結束";
+    show('download-area');
+  } else if (mode === 'group') {
+    btnNext.innerText = "下一題/開始";
+    show('btn-reveal');
+    btnEnd.innerText = "作答結束";
+    hide('download-area');
+  } else if (mode === 'discuss') {
+    btnNext.innerText = "下一題/開始";
+    hide('btn-reveal');
+    btnEnd.innerText = "作答結束";
+    hide('download-area');
+  } else {
+    btnNext.innerText = "下一題/開始";
+    show('btn-reveal');
+    btnEnd.innerText = "搶答結束";
+    hide('download-area');
+  }
+
+  renderTeacherRanking(); renderGroupStatusUI(); renderAllModeStatus();
+}
+
+function autoGroup() {
+  db.ref('teams').remove();
+  const size = parseInt($('group-size').value) || 4;
+  let animals = (systemConfig.groupNames && systemConfig.groupNames.length > 0) ? [...systemConfig.groupNames] : ["獅子", "老虎", "老鷹", "鯊魚", "獵豹", "野狼", "熊貓", "狐狸", "袋鼠", "黑熊", "梅花鹿", "貓頭鷹", "吉娃娃", "柴犬", "海豚", "龍蝦", "企鵝", "無尾熊", "長頸鹿", "大象", "犀牛", "河馬", "斑馬", "孔雀"];
+  for (let i = animals.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [animals[i], animals[j]] = [animals[j], animals[i]]; }
+
+  db.ref('players').once('value', snap => {
+    const pList = []; const prevLeaders = new Set();
+    snap.forEach(c => {
+      const p = c.val();
+      if(p.online && p.grade) {
+        pList.push(c.key);
+        if(p.isLeader) prevLeaders.add(c.key);
+      }
+    });
+
+    for (let i = pList.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pList[i], pList[j]] = [pList[j], pList[i]]; }
+
+    const updates = {}; let gIdx = 0;
+    for(let i=0; i<pList.length; i+=size) {
+      const baseName = animals[gIdx % animals.length];
+      const round = Math.floor(gIdx / animals.length);
+      const teamName = round === 0 ? baseName + "隊" : baseName + (round + 1) + "隊";
+      const chunk = pList.slice(i, i+size);
+      let leaderIdx = chunk.findIndex(pid => !prevLeaders.has(pid));
+      if(leaderIdx === -1) leaderIdx = Math.floor(Math.random() * chunk.length);
+
+      updates[`teams/${teamName}/score`] = 0;
+      chunk.forEach((pid, idx) => { updates[`players/${pid}/team`] = teamName; updates[`players/${pid}/isLeader`] = (idx === leaderIdx); });
+      gIdx++;
+    }
+    db.ref().update(updates);
+    alert('分組完成！(已重置組長與分數，並執行組長輪替)');
+  });
+}
+
+function openManualGroupUI() {
+  if(!lastPlayersSnap) return alert("目前無學生資料");
+  show('manual-group-overlay');
+  renderManualGroupList();
+}
+
+function renderManualGroupList() {
+  const container = $('mg-student-list');
+  container.innerHTML = '';
+  const groupCount = parseInt($('mg-group-count').value) || 6;
+  let optionsHtml = '<option value="">未分組</option>';
+  for(let i=1; i<=groupCount; i++) {
+    optionsHtml += `<option value="第${i}組">第 ${i} 組</option>`;
+  }
+
+  let onlineStudents = [];
+  lastPlayersSnap.forEach(c => {
+    const p = c.val();
+    if(p.online && p.grade) {
+      onlineStudents.push({ id: c.key, name: p.name, info: p.info, currentTeam: p.team || '' });
+    }
+  });
+
+  if(onlineStudents.length === 0) {
+    container.innerHTML = '<div class="text-center text-muted py-3">目前無學生上線</div>';
+    return;
+  }
+
+  onlineStudents.forEach(st => {
+    const div = document.createElement('div');
+    div.className = 'mg-student-card';
+    let selectHtml = `<select id="mg-sel-${st.id}" class="form-select form-select-sm w-auto">${optionsHtml}</select>`;
+    div.innerHTML = `
+      <div class="fw-bold fs-5 text-dark">${st.info} ${st.name}</div>
+      <div>${selectHtml}</div>
+    `;
+    container.appendChild(div);
+    const selObj = $(`mg-sel-${st.id}`);
+    if (st.currentTeam) {
+      Array.from(selObj.options).forEach(opt => {
+        if(opt.value === st.currentTeam) opt.selected = true;
+      });
+    }
+  });
+}
+
+function applyManualGroups() {
+  if(!lastPlayersSnap) return;
+  const updates = {};
+  db.ref('teams').remove();
+  const teamMembers = {};
+
+  lastPlayersSnap.forEach(c => {
+    const p = c.val();
+    if(p.online && p.grade) {
+      const sel = $(`mg-sel-${c.key}`);
+      if(sel) {
+        const selectedTeam = sel.value;
+        updates[`players/${c.key}/team`] = selectedTeam || null;
+        updates[`players/${c.key}/isLeader`] = false;
+        if(selectedTeam) {
+          if(!teamMembers[selectedTeam]) teamMembers[selectedTeam] = [];
+          teamMembers[selectedTeam].push(c.key);
+        }
+      }
+    }
+  });
+
+  Object.keys(teamMembers).forEach(teamName => {
+    updates[`teams/${teamName}/score`] = 0;
+    const members = teamMembers[teamName];
+    const leaderIdx = Math.floor(Math.random() * members.length);
+    updates[`players/${members[leaderIdx]}/isLeader`] = true;
+  });
+
+  db.ref().update(updates);
+  hide('manual-group-overlay');
+  alert('手動分組已套用！(已重置隊伍分數並隨機指派組長)');
+}
+
+function saveGroupsToStorage() {
+  if(!lastPlayersSnap) return alert("無學生資料可儲存");
+  const dataToSave = [];
+  const firebaseList = [];
+  lastPlayersSnap.forEach(c => {
+    const p = c.val();
+    if(p.grade && p.team) {
+      dataToSave.push([c.key, p.name, p.team]);
+      firebaseList.push({ uid: c.key, name: p.name, team: p.team });
+    }
+  });
+  if(dataToSave.length === 0) return alert("目前沒有任何學生被分組，無法儲存！");
+
+  db.ref('manualGroups').set(firebaseList).then(() => {
+    exportToExcelFile("手動分組紀錄", ["學生ID (不重複)", "姓名", "組別"], dataToSave, "手動分組紀錄.xlsx");
+    alert("✅ 分組名單已儲存至雲端，並已下載「手動分組紀錄.xlsx」！\n(下次可直接點擊「載入已存名單」恢復分組)");
+  }).catch(err => alert("儲存失敗：" + err.message));
+}
+
+function loadGroupsFromStorage() {
+  if(!confirm("即將覆蓋現有的分組，確定嗎？")) return;
+  db.ref('manualGroups').once('value').then(snap => {
+    const data = snap.val();
+    if(!data || data.length === 0) return alert("雲端無已儲存的分組紀錄！");
+
+    db.ref('teams').remove();
+    const updates = {};
+    const teamMembers = {};
+    const savedGroups = {};
+    data.forEach(row => { savedGroups[row.uid] = row.team; });
+
+    if (lastPlayersSnap) {
+      lastPlayersSnap.forEach(c => {
+        const p = c.val();
+        if(p.grade) {
+          const assignedTeam = savedGroups[c.key];
+          if(assignedTeam) {
+            updates[`players/${c.key}/team`] = assignedTeam;
+            updates[`players/${c.key}/isLeader`] = false;
+            if(!teamMembers[assignedTeam]) teamMembers[assignedTeam] = [];
+            teamMembers[assignedTeam].push(c.key);
+          } else {
+            updates[`players/${c.key}/team`] = null;
+            updates[`players/${c.key}/isLeader`] = false;
+          }
+        }
+      });
+    }
+
+    Object.keys(teamMembers).forEach(teamName => {
+      updates[`teams/${teamName}/score`] = 0;
+      const members = teamMembers[teamName];
+      const leaderIdx = Math.floor(Math.random() * members.length);
+      updates[`players/${members[leaderIdx]}/isLeader`] = true;
+    });
+
+    db.ref().update(updates);
+    alert("✅ 成功從雲端載入分組名單並套用！");
+  }).catch(err => alert("讀取失敗：" + err.message));
+}
+
+function nextQ() {
+  hasPlayedFinishSound = false;
+  if(curMode === 'all') {
+    if (!qBank || qBank.length === 0) return alert('請先載入題庫！');
+    warmUpAudio();
+    db.ref('gameState').update({
+      state: 'active',
+      fullQBank: qBank,
+      showRanking: false,
+      startTime: firebase.database.ServerValue.TIMESTAMP
+    });
+    alert('全班測驗已開始！學生可依進度作答。');
+  } else {
+    if (!qBank || qBank.length === 0) return alert('請先載入題庫！');
+    if(curQIdx + 1 >= qBank.length) return alert('題目已用完');
+    warmUpAudio();
+    curQIdx++;
+    const q = qBank[curQIdx];
+    $('t-q-preview').innerText = `${curQIdx+1}. ${q.q} (${q.points}分)`;
+    const optList = $('t-opt-list'); optList.innerHTML = '';
+
+    if (q.isEssay) {
+      optList.innerHTML = `<li><span class="badge bg-info text-dark fs-6">此為問答題 (無固定選項)</span></li>`;
+      show('btn-download-essay');
+    } else {
+      hide('btn-download-essay');
+      const colors = ['bg-danger', 'bg-primary', 'bg-warning text-dark', 'bg-success'];
+      const labels = ['A','B','C','D'];
+      q.options.forEach((txt, i) => { optList.innerHTML += `<li><span class="t-opt-tag ${colors[i]}">${labels[i]}</span> ${txt}</li>`; });
+    }
+
+    hide('t-ans-display'); $('t-ans-display').innerHTML = "";
+    db.ref('answers').remove();
+    db.ref('gameState').update({ state: 'active', qData: q, locked: false, showResult: false, showRanking: false, startTime: firebase.database.ServerValue.TIMESTAMP, buzzerMsg: null, thinkTime: 5000 });
+  }
+}
+
+function revealAns() {
+  if(curMode === 'all' || curMode === 'discuss') return;
+  db.ref('gameState').update({ state: 'stopped', locked: true });
+  setTimeout(() => {
+    const q = qBank[curQIdx]; if(!q) return;
+
+    if (q.isEssay) {
+      const ansDisplay = $('t-ans-display');
+      ansDisplay.innerHTML = `此題為問答題，請開啟放大檢視或下載回覆。`;
+      ansDisplay.className = "alert alert-info mt-2 fw-bold";
+      ansDisplay.style.display = "block"; show('t-ans-display');
+      db.ref('gameState').update({ showResult: true, correctIndex: -1 });
+      return;
+    }
+
+    const correctIdx = q.ans; const correctTxt = q.options[correctIdx]; const points = parseInt(q.points) || 1;
+
+    Promise.all([db.ref('answers').once('value'), db.ref('players').once('value')]).then(([ansSnap, playerSnap]) => {
+      const answers = ansSnap.val() || {}; const players = playerSnap.val() || {};
+
+      if(curMode === 'speed') {
+        let winnerId = null; let minTime = Infinity;
+        Object.keys(answers).forEach(pid => {
+          if(answers[pid].time < minTime) { minTime = answers[pid].time; winnerId = pid; }
+        });
+
+        if(winnerId) {
+          const fastAnsIdx = answers[winnerId].ans;
+          const p = players[winnerId];
+          const infoStr = p ? `${p.info} ${p.name}` : "未知學生";
+
+          if (fastAnsIdx !== correctIdx) {
+            const wrongAudio = $('sfx-wrong');
+            if(wrongAudio) { wrongAudio.currentTime = 0; wrongAudio.play().catch(e=>console.log(e)); }
+            db.ref('answers').remove();
+            db.ref('gameState').update({
+              state: 'active',
+              locked: false,
+              showResult: false,
+              startTime: firebase.database.ServerValue.TIMESTAMP,
+              buzzerMsg: `❌ ${infoStr} 答錯了！重新倒數 3 秒搶答`,
+              thinkTime: 3000
+            });
+            const ansDisplay = $('t-ans-display');
+            ansDisplay.innerHTML = `❌ ${infoStr} 答錯了！系統已重新倒數...`;
+            ansDisplay.className = "alert alert-danger mt-2 fw-bold";
+            ansDisplay.style.display = "block"; show('t-ans-display');
+            return;
+          } else {
+            db.ref(`players/${winnerId}/scores/speed`).transaction(s => (s||0)+points);
+            const ansDisplay = $('t-ans-display');
+            ansDisplay.innerHTML = `正確答案：${correctTxt}<br>🏆 獲勝者：${infoStr}`;
+            ansDisplay.className = "alert alert-success mt-2 fw-bold";
+            ansDisplay.style.display = "block"; show('t-ans-display');
+            db.ref('gameState').update({ showResult: true, correctIndex: correctIdx, winnerInfo: infoStr, buzzerMsg: null });
+          }
+        } else {
+          const ansDisplay = $('t-ans-display');
+          ansDisplay.innerHTML = `正確答案：${correctTxt}<br>無人搶答`;
+          ansDisplay.className = "alert alert-secondary mt-2 fw-bold";
+          ansDisplay.style.display = "block"; show('t-ans-display');
+          db.ref('gameState').update({ showResult: true, correctIndex: correctIdx, winnerInfo: "", buzzerMsg: null });
+        }
+      } else if (curMode === 'group') {
+        const processedTeams = new Set();
+        Object.keys(answers).forEach(pid => {
+          const team = answers[pid].team;
+          if(answers[pid].ans === correctIdx && team && team !== 'none') {
+            if(!processedTeams.has(team)) { db.ref(`teams/${team}/score`).transaction(s => (s||0)+points); processedTeams.add(team); }
+            db.ref(`players/${pid}/scores/group`).transaction(s => (s||0)+points);
+          }
+        });
+        const ansDisplay = $('t-ans-display');
+        ansDisplay.innerHTML = `正確答案：${correctTxt}`;
+        ansDisplay.className = "alert alert-danger mt-2 fw-bold";
+        ansDisplay.style.display = "block"; show('t-ans-display');
+        db.ref('gameState').update({ showResult: true, correctIndex: correctIdx, winnerInfo: "" });
+      }
+    });
+  }, 300);
+}
+
+function endQuiz() {
+  const endTime = Date.now();
+  db.ref('gameState').update({
+    state: 'idle',
+    qData: null,
+    showRanking: true,
+    showStats: false,
+    endTime: endTime,
+    buzzerMsg: null
+  });
+
+  curQIdx = -1;
+  alert("作答結束，學生畫面已切換至排名顯示。");
+  $('q-progress').innerText = "作答結束";
+  $('t-q-preview').innerText = "測驗已結束";
+  $('t-opt-list').innerHTML = "";
+  hide('t-ans-display'); hide('group-status-area'); hide('all-status-area'); hide('btn-download-essay');
+
+  if (curMode === 'all') {
+    show('download-area');
+  } else {
+    hide('download-area');
+  }
+  hasPlayedFinishSound = false;
+}
+
+function resetScores() {
+  show('reset-confirm-overlay');
+}
+
+function executeReset() {
+  db.ref('players').remove();
+  db.ref('teams').remove();
+  db.ref('answers').remove();
+  db.ref('gameState').remove();
+  alert('系統已重置，學生將被強制登出。');
+  hide('reset-confirm-overlay');
+}
+
+function closeResetConfirm() {
+  hide('reset-confirm-overlay');
+}
+
+function downloadGrades() {
+  if(!lastPlayersSnap) return alert("無學生資料");
+  const timeToUse = (currentGameState && currentGameState.endTime) ? currentGameState.endTime : Date.now();
+  const quizTime = new Date(timeToUse).toLocaleString('zh-TW', { hour12: false });
+  const playersData = [];
+
+  lastPlayersSnap.forEach(c => {
+    const p = c.val();
+    if(p.grade) {
+      const score = (p.scores && p.scores.all) ? p.scores.all : 0;
+      playersData.push([quizTime, currentBankName || "未指定題庫", p.grade, p.class, p.num, p.name, score]);
+    }
+  });
+
+  if (playersData.length === 0) return alert("目前無學生成績資料！");
+  exportToExcelFile("成績紀錄", ["測驗日期時間", "測驗題庫", "年級", "班級", "座號", "姓名", "成績"], playersData, `成績紀錄_${currentBankName || '全班'}.xlsx`);
+}
+
+function downloadEssayAns() {
+  if(!lastAnswersSnap || !lastPlayersSnap) return alert("尚無回覆資料");
+  const answers = lastAnswersSnap.val() || {};
+  const players = lastPlayersSnap.val() || {};
+  const data = [];
+  const timeStr = new Date().toLocaleString('zh-TW', { hour12: false });
+  const qName = (qBank && qBank[curQIdx]) ? qBank[curQIdx].q : "未知題目";
+
+  Object.keys(answers).forEach(pid => {
+    const ans = answers[pid];
+    const p = players[pid];
+    if(p && ans && ans.ans === -1) {
+      data.push([
+        timeStr,
+        qName,
+        p.grade || "", p.class || "", p.num || "", p.name || "",
+        p.team || "",
+        ans.text || "", ans.fileUrl || ""
+      ]);
+    }
+  });
+
+  if(data.length === 0) return alert("尚無問答回覆資料");
+  exportToExcelFile("問答回覆", ["測驗日期時間", "題目", "年級", "班級", "座號", "姓名", "小組", "文字回覆", "檔案連結"], data, "問答回覆紀錄.xlsx");
+}
+
+function showStats() {
+  if(!lastPlayersSnap) return alert("無學生資料");
+  const stats = {};
+  let maxQIndex = -1;
+
+  const activeBank = (qBank && qBank.length > 0) ? qBank : (currentGameState.fullQBank || []);
+  if(activeBank.length > 0) {
+    activeBank.forEach((q, idx) => {
+      let fullText = `<div style="font-weight:bold; margin-bottom:5px; font-size:1.6rem; color:#fff;">第 ${idx+1} 題：${q.q}</div>`;
+      if(!q.isEssay && q.options && q.options.length > 0) {
+        fullText += `<div style="font-size:1.4rem; color:#ddd; margin-top:8px; line-height: 1.5;">`;
+        const labels = ["(A)", "(B)", "(C)", "(D)"];
+        q.options.forEach((opt, i) => {
+          const isAns = (i === q.ans);
+          const style = isAns ? "color:#2ecc71; font-weight:bold; background:rgba(46,204,113,0.2); padding:2px 8px; border-radius:5px;" : "color:#bbb;";
+          fullText += `<span style="${style} margin-right:15px; display:inline-block; margin-bottom:5px;">${labels[i]||(i+1)+'.'} ${opt}</span>`;
+        });
+        fullText += `</div>`;
+      } else if (q.isEssay) {
+        fullText += `<div style="font-size:1.2rem; color:#3498db; margin-top:8px;">(問答題/自由討論)</div>`;
+      }
+      stats[idx] = { q: fullText, correct: 0, incorrect: 0, text: q.q };
+    });
+  }
+
+  lastPlayersSnap.forEach(c => {
+    const p = c.val();
+    if(p.grade) {
+      const history = p.quizHistory || {};
+      Object.keys(history).forEach(idxKey => {
+        const idx = parseInt(idxKey);
+        if(idx > maxQIndex) maxQIndex = idx;
+        const rec = history[idx];
+        if(!stats[idx]) {
+          stats[idx] = { q: `<div style="font-weight:bold; font-size:1.6rem; color:#fff;">第 ${idx+1} 題</div>`, correct: 0, incorrect: 0 };
+        }
+        if(rec) {
+          if(activeBank[idx] && activeBank[idx].isEssay) { stats[idx].correct++; }
+          else { if(rec.correct) stats[idx].correct++; else stats[idx].incorrect++; }
+        }
+      });
+    }
+  });
+
+  if(Object.keys(stats).length === 0) return alert("尚無作答數據");
+
+  const sortedStats = Object.values(stats).sort((a,b) => b.incorrect - a.incorrect);
+  let html = `<table class="stats-table"><thead><tr><th style="width: 70%;">題目與選項</th><th style="color:#2ecc71; width: 15%; text-align:center;">答對人數</th><th style="color:#e74c3c; width: 15%; text-align:center;">答錯人數</th></tr></thead><tbody>`;
+  sortedStats.forEach(s => { html += `<tr><td>${s.q}</td><td style="color:#2ecc71; font-weight:bold; font-size:1.8rem; text-align:center;">${s.correct}</td><td style="color:#e74c3c; font-weight:bold; font-size:1.8rem; text-align:center;">${s.incorrect}</td></tr>`; });
+  html += `</tbody></table>`;
+  db.ref('gameState').update({ showStats: true, statsHtml: html });
+}
+
+function closeStats() {
+  db.ref('gameState').update({ showStats: false });
+}
+
+function checkIfTop3() { return false; }
+
+function isStealthGhosted() {
+  if (!lastPlayersSnap || !myInfo || !myInfo.id) return false;
+  let totalScore = 0;
+  let onlineCount = 0;
+  lastPlayersSnap.forEach(c => {
+    const p = c.val();
+    if(p.grade && p.online) {
+      onlineCount++;
+      totalScore += (p.scores && p.scores.speed) ? p.scores.speed : 0;
+    }
+  });
+  const avgScore = onlineCount > 0 ? (totalScore / onlineCount) : 0;
+  let myScore = 0;
+  const pData = lastPlayersSnap.val()[myInfo.id];
+  if (pData && pData.scores && pData.scores.speed) {
+    myScore = pData.scores.speed;
+  }
+  const triggerVal = (systemConfig && typeof systemConfig.ghostTrigger !== 'undefined') ? parseFloat(systemConfig.ghostTrigger) : 1.5;
+  const restoreVal = (systemConfig && typeof systemConfig.ghostRestore !== 'undefined') ? parseFloat(systemConfig.ghostRestore) : 1.2;
+
+  if (myInfo.isGhosted) {
+    if (myScore < avgScore * restoreVal) myInfo.isGhosted = false;
+  } else {
+    if (myScore > avgScore * triggerVal) myInfo.isGhosted = true;
+  }
+  return myInfo.isGhosted;
+}
+
+// ========================================================
+// 學生端即時監聽與作答邏輯
+// ========================================================
+function listenStudent() {
+  db.ref('players').on('value', snap => {
+    lastPlayersSnap = snap;
+  });
+
+  db.ref(`players/${myInfo.id}`).on('value', snap => {
+    const val = snap.val();
+    if(!val) {
+      if(myRole === 'student') {
+        alert('系統已重置，請重新登入');
+        hide('view-student'); hide('view-ranking'); show('view-login');
+        myRole = ''; myInfo = {};
+      }
+      return;
+    }
+    let displayScore = 0; const scores = val.scores || {};
+    if(curMode === 'group' || curMode === 'discuss') displayScore = scores.group || 0;
+    else if(curMode === 'all') displayScore = scores.all || 0;
+    else displayScore = scores.speed || 0;
+
+    $('my-score-val').innerText = displayScore;
+    myInfo.team = val.team; myInfo.isLeader = val.isLeader;
+    if(val.team) { show('my-team-badge'); $('my-team-badge').innerText = `${val.team} ${val.isLeader?'(隊長)':''}`; } else hide('my-team-badge');
+  });
+
+  db.ref('gameState').on('value', snap => {
+    const state = snap.val(); if(!state) return;
+    currentGameState = state;
+    if(state.mode && state.mode !== curMode) {
+      curMode = state.mode;
+      localQBank = null; localQIdx = 0;
+      studentCloseRanking();
+    }
+
+    if(state.showStats && state.statsHtml) {
+      $('stats-content').innerHTML = state.statsHtml;
+      show('stats-overlay');
+      if(myRole === 'teacher') show('stats-close-btn'); else hide('stats-close-btn');
+    } else {
+      const wasVisible = !$('stats-overlay').classList.contains('hidden');
+      hide('stats-overlay');
+      if(wasVisible && myRole === 'student') studentCloseRanking();
+    }
+
+    if (state.groupDetail && state.groupDetail.show) {
+      $('group-detail-content').innerHTML = state.groupDetail.html || "";
+      hide('batch-score-container');
+      if(myRole === 'student') {
+        hide('group-detail-close-btn');
+        hide('group-detail-close-btn2');
+      }
+      show('group-detail-overlay');
+    } else {
+      hide('group-detail-overlay');
+    }
+
+    if (state.buzzerMsg) {
+      show('live-buzzer-banner');
+      $('live-buzzer-text').innerText = state.buzzerMsg;
+    } else {
+      hide('live-buzzer-banner');
+    }
+
+    if(state.showRanking) { hide('view-student'); show('view-ranking'); renderRank(); return; }
+    else { if($('view-student').classList.contains('hidden')) { hide('view-ranking'); show('view-student'); } }
+
+    if(isFirstGameStateLoad) {
+      isFirstGameStateLoad = false;
+      if(state.state !== 'active') { studentCloseRanking(); return; }
+    }
+
+    if(curMode === 'all' && state.state === 'active') {
+      if(state.startTime && state.startTime !== localStartTime) {
+        let isPageReload = (localStartTime === 0);
+        localStartTime = state.startTime;
+        localQBank = state.fullQBank;
+
+        if (isPageReload) {
+          db.ref(`players/${myInfo.id}`).once('value', pSnap => {
+            const pVal = pSnap.val();
+            if (pVal && pVal.finished) {
+              localQIdx = localQBank.length;
+            } else if (pVal && pVal.quizHistory) {
+              const answeredKeys = Object.keys(pVal.quizHistory).map(Number);
+              localQIdx = answeredKeys.length > 0 ? Math.max(...answeredKeys) + 1 : 0;
+            } else {
+              localQIdx = 0;
+            }
+            renderLocalQuestion();
+          });
+        } else {
+          localQIdx = 0;
+          db.ref(`players/${myInfo.id}/finished`).set(false);
+          db.ref(`players/${myInfo.id}/quizHistory`).remove();
+          db.ref(`players/${myInfo.id}/scores/all`).set(0);
+          renderLocalQuestion();
+        }
+      } else if (localQBank && !($('view-ranking').classList.contains('hidden') === false)) {
+        renderLocalQuestion();
+      }
+      return;
+    }
+
+    localQBank = null;
+    if(state.qData && state.state === 'active') {
+      show('view-student'); hide('view-ranking');
+
+      isAttemptingLock = false;
+      localIsWinner = false;
+      hasSubmittedThisQ = false;
+
+      if(!state.locked) {
+        hide('s-status-overlay'); $('s-winner-info').innerText = '';
+        hide('btn-overlay-next');
+      }
+
+      $('s-q-text').innerText = `${state.qData.q}`;
+      if(state.qData.img) { show('s-img-area'); $('s-q-img').src = state.qData.img; } else hide('s-img-area');
+
+      $('s-status-text').innerText = (curMode==='speed')?"⚡ 搶答":((curMode==='group'||curMode==='discuss')?"🦅 討論":"作答");
+      $('s-status-text').className = "badge bg-secondary";
+
+      if (state.qData.isEssay) {
+        if(!state.locked) {
+          hide('s-options-area');
+          show('s-essay-area');
+          $('essay-text').value = ''; $('essay-text').disabled = false;
+          $('essay-file').value = ''; $('essay-file').disabled = false;
+
+          if (curMode === 'group' || curMode === 'discuss') {
+            if(myInfo.isLeader) { show('btn-submit-answer'); $('btn-submit-answer').disabled = false; }
+            else {
+              $('s-q-text').innerText += " (等待組長回覆...)";
+              hide('s-essay-area');
+              hide('btn-submit-answer');
+            }
+          } else if (curMode === 'speed') {
+            show('btn-submit-answer'); $('btn-submit-answer').disabled = false; handleThinkingTime(state.startTime, state.thinkTime);
+          } else {
+            show('btn-submit-answer'); $('btn-submit-answer').disabled = false;
+          }
+        }
+      } else {
+        hide('s-essay-area');
+        show('s-options-area');
+        const area = $('s-options-area'); area.innerHTML = '';
+        state.qData.options.forEach((txt, idx) => {
+          const btn = document.createElement('button'); btn.className = `btn-opt btn-${idx}`; btn.innerText = txt; btn.id = `opt-btn-${idx}`;
+          btn.onclick = () => onOptionClick(idx);
+          if(state.locked) btn.disabled = true;
+          area.appendChild(btn);
+        });
+
+        if(!state.locked) {
+          selectedAnsIndex = null;
+          if(curMode === 'group' || curMode === 'discuss') {
+            if(myInfo.isLeader) { show('btn-submit-answer'); $('btn-submit-answer').disabled = true; }
+            else {
+              $('s-q-text').innerText += " (小組討論中...等待組長作答)";
+              const btns = document.querySelectorAll('.btn-opt');
+              btns.forEach(b => b.disabled = true);
+              hide('btn-submit-answer');
+            }
+          } else if (curMode === 'speed') {
+            show('btn-submit-answer'); $('btn-submit-answer').disabled = true; handleThinkingTime(state.startTime, state.thinkTime);
+          }
+        }
+      }
+
+      if(state.locked && $('s-status-overlay').classList.contains('hidden')) {
+        if (curMode === 'speed') {
+          if (!isAttemptingLock) {
+            if (localIsWinner) showOverlay('⚡ 搶答成功！等待結果');
+            else if (hasSubmittedThisQ) showOverlay('🔒 慢了一步，已被搶答');
+            else showOverlay('🔒 已經有人搶答了');
+          }
+        } else {
+          showOverlay('⛔ 停止作答');
+        }
+      }
+
+    } else if (state.locked) {
+      const btns = document.querySelectorAll('.btn-opt'); btns.forEach(b => b.disabled = true);
+      if($('btn-submit-answer')) $('btn-submit-answer').disabled = true;
+      if($('essay-text')) $('essay-text').disabled = true;
+      if($('essay-file')) $('essay-file').disabled = true;
+
+      if(state.showResult) {
+        hide('s-status-overlay');
+        if (state.qData && state.qData.isEssay) {
+          showOverlay(`問答題已結束作答`, true);
+        } else {
+          const correctTxt = state.qData.options[state.correctIndex];
+          showOverlay(`正確答案：${correctTxt}`, true);
+          if(curMode === 'speed' && state.winnerInfo) { $('s-winner-info').innerText = `🏆 獲勝者：${state.winnerInfo}`; }
+          if(btns[state.correctIndex]) btns[state.correctIndex].classList.add('correct-btn');
+        }
+      } else {
+        if (curMode === 'speed') {
+          if (isAttemptingLock) return;
+          if (localIsWinner) showOverlay('⚡ 搶答成功！等待結果');
+          else if (hasSubmittedThisQ) showOverlay('🔒 慢了一步，已被搶答');
+          else showOverlay('🔒 已經有人搶答了');
+        } else {
+          showOverlay('⛔ 停止作答');
+        }
+      }
+    } else {
+      studentCloseRanking();
+    }
+  });
+}
+
+function renderLocalQuestion() {
+  if(!localQBank || localQIdx >= localQBank.length) {
+    db.ref(`players/${myInfo.id}/finished`).set(true);
+    hide('view-student'); show('view-ranking'); renderRank();
+    return;
+  }
+
+  const q = localQBank[localQIdx];
+  show('view-student'); hide('view-ranking'); hide('s-status-overlay');
+  $('s-status-text').innerText = `進度: ${localQIdx+1}/${localQBank.length}`;
+  $('s-q-text').innerText = q.q;
+  if(q.img) { show('s-img-area'); $('s-q-img').src = q.img; } else hide('s-img-area');
+
+  if (q.isEssay) {
+    hide('s-options-area');
+    show('s-essay-area');
+    $('essay-text').value = ''; $('essay-text').disabled = false;
+    $('essay-file').value = ''; $('essay-file').disabled = false;
+    show('btn-submit-answer'); $('btn-submit-answer').disabled = false; hide('btn-overlay-next');
+  } else {
+    hide('s-essay-area');
+    show('s-options-area');
+    const area = $('s-options-area'); area.innerHTML = '';
+    q.options.forEach((txt, idx) => {
+      const btn = document.createElement('button'); btn.className = `btn-opt btn-${idx}`; btn.innerText = txt; btn.id = `opt-btn-${idx}`;
+      btn.onclick = () => onOptionClick(idx); area.appendChild(btn);
+    });
+    selectedAnsIndex = null;
+    show('btn-submit-answer'); $('btn-submit-answer').disabled = true; hide('btn-overlay-next');
+  }
+}
+
+function nextLocalQ() {
+  localQIdx++;
+  renderLocalQuestion();
+}
+
+function handleThinkingTime(startTime, thinkTime) {
+  if(!startTime) return;
+  const duration = thinkTime || 5000;
+  const absoluteElapsed = (Date.now() + serverTimeOffset) - startTime;
+
+  const btns = document.querySelectorAll('.btn-opt');
+  const isEssay = currentGameState && currentGameState.qData && currentGameState.qData.isEssay;
+  const isSuspended = checkIfTop3();
+
+  if (absoluteElapsed >= duration) {
+    hide('countdown-display');
+    if (!isSuspended) {
+      $('s-status-text').innerText = "⚡ 搶答中";
+      $('s-status-text').className = "badge bg-secondary";
+      if (isEssay) {
+        if($('btn-submit-answer')) $('btn-submit-answer').disabled = false;
+        if($('essay-text')) $('essay-text').disabled = false;
+        if($('essay-file')) $('essay-file').disabled = false;
+      } else {
+        btns.forEach(b => b.disabled = false);
+      }
+    }
+    return;
+  }
+
+  btns.forEach(b => b.disabled = true);
+  if($('btn-submit-answer')) $('btn-submit-answer').disabled = true;
+  if($('essay-text')) $('essay-text').disabled = true;
+  if($('essay-file')) $('essay-file').disabled = true;
+  show('countdown-display');
+
+  if (isSuspended) {
+    $('s-status-text').innerText = "🏆 排名前3暫停搶答";
+    $('s-status-text').className = "badge bg-danger";
+    $('countdown-display').innerText = "暫停";
+  }
+
+  if(countdownTimer) clearInterval(countdownTimer);
+
+  const localRenderTime = Date.now();
+  countdownTimer = setInterval(() => {
+    const elapsed = Date.now() - localRenderTime;
+    let timeLeft = Math.ceil((duration - elapsed) / 1000);
+
+    const currentAbsoluteElapsed = (Date.now() + serverTimeOffset) - startTime;
+    if (currentAbsoluteElapsed > duration + 2000) timeLeft = 0;
+
+    if (timeLeft <= 0) {
+      clearInterval(countdownTimer);
+      hide('countdown-display');
+      if (!isSuspended) {
+        $('s-status-text').innerText = "⚡ 搶答中";
+        $('s-status-text').className = "badge bg-secondary";
+        if (isEssay) {
+          if($('btn-submit-answer')) $('btn-submit-answer').disabled = false;
+          if($('essay-text')) $('essay-text').disabled = false;
+          if($('essay-file')) $('essay-file').disabled = false;
+        } else {
+          btns.forEach(b => b.disabled = false);
+        }
+      }
+    } else {
+      if (!isSuspended) $('countdown-display').innerText = timeLeft;
+    }
+  }, 100);
+}
+
+function onOptionClick(idx) {
+  if ((curMode === 'group' || curMode === 'discuss') && !myInfo.isLeader) return;
+  selectedAnsIndex = idx; const btns = document.querySelectorAll('.btn-opt');
+  btns.forEach(b => b.classList.remove('selected-opt')); $(`opt-btn-${idx}`).classList.add('selected-opt');
+  $('btn-submit-answer').disabled = false;
+}
+
+function confirmSubmit() {
+  if(countdownTimer) clearInterval(countdownTimer);
+  hide('countdown-display');
+
+  if ((curMode === 'group' || curMode === 'discuss') && !myInfo.isLeader) {
+    alert("分組與討論模式只有隊長可以作答！");
+    return;
+  }
+
+  if (currentGameState && currentGameState.qData && currentGameState.qData.isEssay) {
+    submitEssayAns();
+  } else {
+    if(selectedAnsIndex === null) return; submitAns(selectedAnsIndex);
+  }
+}
+
+// 改用 Cloudinary 免費方案上傳檔案 (無須綁定信用卡)
+function submitEssayAns() {
+  const text = $('essay-text').value.trim();
+  const fileInput = $('essay-file');
+  const file = fileInput.files[0];
+
+  if (!text && !file) {
+    alert('請輸入文字或上傳檔案');
+    return;
+  }
+
+  $('btn-submit-answer').disabled = true;
+
+  if (file) {
+    if (file.size > 10 * 1024 * 1024) {
+      alert('檔案過大！請上傳 10MB 以內的檔案。');
+      $('btn-submit-answer').disabled = false;
+      return;
+    }
+
+    show('uploading-msg');
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+    formData.append('folder', 'classroom_uploads');
+
+    const uploadUrl = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`;
+
+    fetch(uploadUrl, {
+      method: 'POST',
+      body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.secure_url) {
+        saveEssayToFirebase(text, data.secure_url);
+      } else {
+        throw new Error(data.error ? data.error.message : '上傳失敗，請檢查 Cloudinary 設定');
+      }
+    })
+    .catch(err => {
+      alert('檔案上傳失敗: ' + err.message);
+      $('btn-submit-answer').disabled = false;
+      hide('uploading-msg');
+    });
+  } else {
+    saveEssayToFirebase(text, "");
+  }
+}
+
+function saveEssayToFirebase(text, fileUrl) {
+  if (curMode === 'all') {
+    const q = localQBank[localQIdx];
+    db.ref(`players/${myInfo.id}/quizHistory/${localQIdx}`).set({ans: -1, correct: true, text: text, fileUrl: fileUrl});
+    db.ref(`players/${myInfo.id}/scores/all`).transaction(s => (s||0)+(parseInt(q.points)||1));
+    hide('uploading-msg');
+    showOverlay("已紀錄回覆！", true);
+    $('btn-submit-answer').disabled = true;
+    hide('btn-submit-answer');
+    show('btn-overlay-next');
+    return;
+  }
+
+  if (curMode === 'speed') {
+    if (isStealthGhosted()) {
+      hide('uploading-msg');
+      showOverlay('🔒 已經有人搶答了');
+      return;
+    }
+
+    isAttemptingLock = true;
+    hasSubmittedThisQ = true;
+
+    db.ref('gameState/locked').transaction(locked => { if(locked) return; return true; }, (err, committed) => {
+      isAttemptingLock = false;
+      if(committed) {
+        localIsWinner = true;
+        db.ref(`answers/${myInfo.id}`).set({ ans: -1, text: text, fileUrl: fileUrl, time: Date.now() + serverTimeOffset });
+        hide('uploading-msg');
+        showOverlay('⚡ 搶答成功！等待結果');
+      } else {
+        localIsWinner = false;
+        hide('uploading-msg');
+        showOverlay('🔒 慢了一步，已被搶答');
+      }
+    });
+    return;
+  }
+
+  db.ref(`answers/${myInfo.id}`).set({
+    ans: -1,
+    text: text,
+    fileUrl: fileUrl,
+    time: Date.now() + serverTimeOffset,
+    team: myInfo.team || 'none'
+  });
+  hide('uploading-msg');
+  showOverlay('已送出回覆，等待老師', true);
+}
+
+function submitAns(idx) {
+  if(curMode === 'all') {
+    const q = localQBank[localQIdx];
+    const correctIdx = q.ans;
+    const points = parseInt(q.points) || 1;
+    const isCorrect = (idx === correctIdx);
+
+    if(isCorrect) {
+      db.ref(`players/${myInfo.id}/scores/all`).transaction(s => (s||0)+points);
+      showOverlay("⭕ 答對了！", true);
+    } else {
+      showOverlay(`❌ 答錯了！答案是: ${q.options[correctIdx]}`, false);
+    }
+
+    db.ref(`players/${myInfo.id}/quizHistory/${localQIdx}`).set({ans: idx, correct: isCorrect});
+    const btns = document.querySelectorAll('.btn-opt');
+    btns.forEach(b => b.disabled = true);
+    $('btn-submit-answer').disabled = true;
+
+    if(btns[correctIdx]) btns[correctIdx].classList.add('correct-btn');
+    hide('btn-submit-answer');
+    show('btn-overlay-next');
+    return;
+  }
+
+  if(curMode === 'speed') {
+    if (isStealthGhosted()) {
+      showOverlay('🔒 已經有人搶答了');
+      return;
+    }
+
+    isAttemptingLock = true;
+    hasSubmittedThisQ = true;
+
+    db.ref('gameState/locked').transaction(locked => { if(locked) return; return true; }, (err, committed) => {
+      isAttemptingLock = false;
+      if(committed) {
+        localIsWinner = true;
+        db.ref(`answers/${myInfo.id}`).set({ ans: idx, time: Date.now() + serverTimeOffset });
+        showOverlay('⚡ 搶答成功！等待結果');
+      } else {
+        localIsWinner = false;
+        showOverlay('🔒 慢了一步，已被搶答');
+      }
+    });
+  } else {
+    db.ref(`answers/${myInfo.id}`).set({ ans: idx, team: myInfo.team || 'none' });
+    showOverlay('已送出，等待老師中');
+  }
+}
+
+function showOverlay(msg, isResult = false) {
+  show('s-status-overlay'); $('s-overlay-msg').innerText = msg;
+  $('s-overlay-msg').className = isResult ? "text-success fw-bold display-6" : "text-white";
+}
+
+function renderRank() {
+  if(curMode === 'group' || curMode === 'discuss') {
+    db.ref('teams').once('value', tSnap => {
+      const teams = [];
+      tSnap.forEach(t => { teams.push({name: t.key, score: t.val().score || 0}); });
+      teams.sort((a,b) => b.score - a.score);
+      const html = teams.map((g, i) => `
+        <div class="list-group-item d-flex justify-content-between align-items-center">
+        <span><span class="badge bg-secondary rounded-pill me-3">${i+1}</span> ${g.name}</span>
+        <span class="badge bg-warning text-dark rounded-pill fs-6">${g.score} 分</span>
+        </div>`).join('');
+      $('rank-list').innerHTML = html;
+    });
+  } else {
+    db.ref('players').once('value', snap => {
+      const players = [];
+      snap.forEach(c => { const p = c.val(); if(p.grade) players.push(p); });
+      const scoreKey = (curMode === 'all') ? 'all' : 'speed';
+      players.forEach(p => p.finalScore = (p.scores && p.scores[scoreKey]) ? p.scores[scoreKey] : 0);
+      players.sort((a,b) => b.finalScore - a.finalScore);
+      const html = players.map((p, i) => `
+        <div class="list-group-item d-flex justify-content-between align-items-center">
+        <span><span class="badge bg-secondary rounded-pill me-3">${i+1}</span> ${p.info} ${p.name}</span>
+        <span class="badge bg-warning text-dark rounded-pill fs-6">${p.finalScore} 分</span>
+        </div>`).join('');
+      $('rank-list').innerHTML = html;
+    });
+  }
+}
+
+function studentCloseRanking() {
+  hide('view-ranking'); show('view-student');
+  $('s-q-text').innerText = "等待老師出題..."; $('s-options-area').innerHTML = ""; $('s-winner-info').innerText = "";
+  hide('btn-overlay-next');
+  hide('s-img-area');
+  hide('s-essay-area');
+  hide('btn-submit-answer');
+  $('s-status-text').className = "badge bg-secondary";
+}
+
+function downloadGroupScores() {
+  const btn = document.getElementById('btn-download-group-scores');
+  if (!btn) return;
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 下載中...';
+
+  db.ref('teams').once('value', snap => {
+    const data = [];
+    const now = new Date().toLocaleString('zh-TW', { hour12: false });
+
+    if (snap.exists()) {
+      snap.forEach(child => {
+        const gName = child.key || "未命名組別";
+        const gScore = child.val().score || 0;
+        data.push([now, currentBankName || "未指定題庫", gName, gScore]);
+      });
+    }
+
+    if (data.length === 0) {
+      alert("目前沒有任何分組分數資料可下載！");
+      resetGroupBtn(btn);
+      return;
+    }
+
+    exportToExcelFile("分組成績", ["儲存時間", "題庫名稱", "組名", "成績"], data, `分組成績_${currentBankName || '各組'}.xlsx`);
+    resetGroupBtn(btn);
+  });
+}
+
+function resetGroupBtn(btn) {
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fas fa-file-excel"></i> 下載各組成績 (Excel)';
+}
+
+function deleteCloudinaryImages() {
+  if (!confirm('⚠️ 確定要永久刪除 Cloudinary 上「classroom_uploads」資料夾中的所有學生上傳圖片嗎？\n刪除後將無法復原！')) {
+    return;
+  }
+
+  const btn = document.getElementById('btn-delete-cloudinary');
+  const origText = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 刪除中...';
+
+  fetch('/api/delete-cloudinary', {
+    method: 'POST'
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.status === 'success') {
+      const count = Object.keys(data.deleted || {}).length;
+      alert(`✅ 清理完成！已成功刪除 ${count} 個檔案。`);
+    } else {
+      throw new Error(data.error || '刪除失敗，請確認 Vercel 環境變數設定');
+    }
+  })
+  .catch(err => {
+    alert('❌ 刪除失敗：' + err.message);
+  })
+  .finally(() => {
+    btn.disabled = false;
+    btn.innerHTML = origText;
+  });
+}
+</script>
+</body>
+</html>
