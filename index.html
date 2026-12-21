@@ -1107,8 +1107,10 @@ function monitorSFX() {
         let optText = "(未知選項)";
         if (val.ans >= 0) {
           const labels = ['A','B','C','D'];
-          if (qBank[curQIdx] && qBank[curQIdx].options && qBank[curQIdx].options[val.ans]) {
-            optText = `(${labels[val.ans]}) ${qBank[curQIdx].options[val.ans]}`;
+          const currentQ = (currentGameState && currentGameState.qData) ? currentGameState.qData : qBank[curQIdx];
+          const chosenText = val.ansText || (currentQ && currentQ.options ? currentQ.options[val.ans] : '');
+          if (chosenText) {
+            optText = `(${labels[val.ans]}) ${chosenText}`;
           }
         }
 
@@ -1742,6 +1744,10 @@ function endQuiz() {
   db.ref('gameState').update({
     state: 'idle',
     qData: null,
+    locked: false,
+    showResult: false,
+    correctIndex: null,
+    winnerInfo: null,
     showRanking: true,
     showStats: false,
     endTime: endTime,
@@ -2392,7 +2398,8 @@ function submitAns(idx) {
       isAttemptingLock = false;
       if(committed) {
         localIsWinner = true;
-        db.ref(`answers/${myInfo.id}`).set({ ans: idx, time: Date.now() + serverTimeOffset });
+        const chosenBtn = $(`opt-btn-${idx}`);
+        db.ref(`answers/${myInfo.id}`).set({ ans: idx, ansText: chosenBtn ? chosenBtn.innerText : '', time: Date.now() + serverTimeOffset });
         showOverlay('⚡ 搶答成功！等待結果');
       } else {
         localIsWinner = false;
@@ -2442,6 +2449,7 @@ function renderRank() {
 
 function studentCloseRanking() {
   hide('view-ranking'); show('view-student');
+  hide('s-status-overlay'); $('s-overlay-msg').innerText = "";
   $('s-q-text').innerText = "等待老師出題..."; $('s-options-area').innerHTML = ""; $('s-winner-info').innerText = "";
   hide('btn-overlay-next');
   hide('s-img-area');
