@@ -729,6 +729,8 @@ function importExcelWorkbook() {
 // ========================================================
 let bankManagerNames = [];
 let bankManagerPreviewName = '';
+let bankManagerRenameIndex = -1;
+let bankManagerDeleteIndex = -1;
 
 function escapeBankHtml(value) {
   return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -755,16 +757,30 @@ async function renderBankManager() {
     }
     listEl.innerHTML = bankManagerNames.map((name, i) => {
       const count = bankQuestionsArray(banks[name]).length;
+      if (i === bankManagerRenameIndex) {
+        return `<div class="d-flex justify-content-between align-items-center border rounded px-2 py-1 mb-1">
+          <input id="bank-rename-input" class="form-control form-control-sm me-2" value="${escapeBankHtml(name)}">
+          <span class="text-nowrap">
+            <button class="btn btn-sm btn-primary" onclick="confirmRenameBank(${i})">確定改名</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="cancelBankManagerAction()">取消</button>
+          </span>
+        </div>`;
+      }
+      const deleteBtn = i === bankManagerDeleteIndex
+        ? `<button class="btn btn-sm btn-danger" onclick="confirmDeleteBank(${i})">確定刪除？</button><button class="btn btn-sm btn-outline-secondary" onclick="cancelBankManagerAction()">取消</button>`
+        : `<button class="btn btn-sm btn-outline-danger" onclick="deleteBank(${i})">刪除</button>`;
       return `<div class="d-flex justify-content-between align-items-center border rounded px-2 py-1 mb-1">
         <span class="fw-bold">${escapeBankHtml(name)} <span class="text-muted small">(${count} 題)</span></span>
         <span class="text-nowrap">
           <button class="btn btn-sm btn-outline-primary" onclick="previewBank(${i})">預覽</button>
           <button class="btn btn-sm btn-outline-success" onclick="downloadBank(${i})">下載</button>
           <button class="btn btn-sm btn-outline-secondary" onclick="renameBank(${i})">改名</button>
-          <button class="btn btn-sm btn-outline-danger" onclick="deleteBank(${i})">刪除</button>
+          ${deleteBtn}
         </span>
       </div>`;
     }).join('');
+    const renameInput = $('bank-rename-input');
+    if (renameInput) { renameInput.focus(); renameInput.select(); }
   } catch (err) {
     listEl.innerHTML = `<p class="small text-danger mb-0">題庫列表載入失敗：${escapeBankHtml(err.message)}</p>`;
   }
@@ -832,11 +848,23 @@ async function downloadBank(index) {
   }
 }
 
-async function renameBank(index) {
+function cancelBankManagerAction() {
+  bankManagerRenameIndex = -1;
+  bankManagerDeleteIndex = -1;
+  renderBankManager();
+}
+
+function renameBank(index) {
+  if (!bankManagerNames[index]) return;
+  bankManagerRenameIndex = index;
+  bankManagerDeleteIndex = -1;
+  renderBankManager();
+}
+
+async function confirmRenameBank(index) {
   const oldName = bankManagerNames[index];
   if (!oldName) return;
-  const input = prompt('請輸入新的題庫名稱：', oldName);
-  if (input === null) return;
+  const input = ($('bank-rename-input') || {}).value || '';
   const newName = input.trim().replace(/[.#$\[\]\/]/g, '_');
   if (!newName) return alert('題庫名稱不可空白！');
   if (newName === oldName) return;
@@ -856,6 +884,7 @@ async function renameBank(index) {
       bankManagerPreviewName = '';
       $('bank-manager-preview').innerHTML = '';
     }
+    bankManagerRenameIndex = -1;
     await renderBankManager();
     alert(`✅ 題庫已改名為「${newName}」。`);
   } catch (err) {
@@ -863,14 +892,19 @@ async function renameBank(index) {
   }
 }
 
-async function deleteBank(index) {
+function deleteBank(index) {
+  if (!bankManagerNames[index]) return;
+  bankManagerDeleteIndex = index;
+  bankManagerRenameIndex = -1;
+  renderBankManager();
+}
+
+async function confirmDeleteBank(index) {
   const name = bankManagerNames[index];
   if (!name) return;
   try {
-    const snap = await db.ref(`questionBanks/${name}`).once('value');
-    const count = bankQuestionsArray(snap.val()).length;
-    if (!confirm(`確定要刪除題庫「${name}」（共 ${count} 題）嗎？\n刪除後無法復原，其他題庫不受影響。`)) return;
     await db.ref(`questionBanks/${name}`).remove();
+    bankManagerDeleteIndex = -1;
     if (bankManagerPreviewName === name) {
       bankManagerPreviewName = '';
       $('bank-manager-preview').innerHTML = '';
